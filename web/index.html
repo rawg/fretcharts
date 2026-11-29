@@ -905,9 +905,15 @@
         <button type="button" id="song-print" class="btn-secondary" disabled>Print / Save as PDF</button>
       </div>
       <p id="song-copy-status" class="hint hidden"></p>
-      <p id="song-chords" class="hint hidden"></p>
+      <div id="song-view-bar" class="song-view-bar hidden">
+        <div class="segmented segmented-sm" role="radiogroup" aria-label="Show">
+          <label><input type="radio" name="songView" value="sheet" checked />Sheet</label>
+          <label><input type="radio" name="songView" value="source" /><span id="song-source-label">LaTeX</span></label>
+        </div>
+        <p id="song-chords" class="hint hidden"></p>
+      </div>
       <article id="song-sheet" class="song-sheet hidden" aria-label="Song sheet preview"></article>
-      <pre id="song-output" class="document-preview-text song-output" aria-live="polite"></pre>
+      <pre id="song-output" class="document-preview-text song-output song-view-off" aria-live="polite"></pre>
     </div>
     </div>
   </section>

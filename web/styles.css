@@ -1204,6 +1204,22 @@ button[type="submit"]:disabled {
 /* The formatted preview: a chord stacked over the lyrics under it, so it
    lines up in a proportional font and wraps between words (see
    renderSongSheet in app.js). */
+.song-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+  margin-bottom: var(--spacing-3);
+}
+
+.song-view-bar .hint {
+  margin: 0;
+}
+
+.song-view-off {
+  display: none;
+}
+
 .song-sheet {
   margin-bottom: var(--spacing-4);
   padding: var(--spacing-4) var(--spacing-5);
@@ -1298,9 +1314,14 @@ button[type="submit"]:disabled {
   .song-intro,
   #panel-song .result-actions,
   #song-copy-status,
-  #song-chords,
+  #song-view-bar,
   #song-output {
     display: none !important;
+  }
+
+  /* Prints even while the source is the one on screen. */
+  #song-sheet.song-view-off {
+    display: block;
   }
 
   .song-sheet {

@@ -1468,6 +1468,7 @@ describe('web UI: song tab', () => {
     expect(window.document.getElementById('song-to-triads').disabled).toBe(true);
     expect(window.document.getElementById('song-print').disabled).toBe(true);
     expect(window.document.getElementById('song-sheet').classList.contains('hidden')).toBe(true);
+    expect(window.document.getElementById('song-view-bar').classList.contains('hidden')).toBe(true);
   });
 
   it('previews the song as a sheet, chords over the words they start on', () => {
@@ -1523,6 +1524,29 @@ describe('web UI: song tab', () => {
       Array.from(w.querySelectorAll('.song-sheet-lyrics')).map((l) => l.textContent),
     );
     expect(words).toEqual([['glo', 'ry '], ['be']]);
+  });
+
+  it('shows the sheet or the source, one at a time', () => {
+    const window = loadApp();
+    typeSong(window, SONG);
+    const sheet = window.document.getElementById('song-sheet');
+    const output = window.document.getElementById('song-output');
+    const viewOff = (el) => el.classList.contains('song-view-off');
+    expect(window.document.getElementById('song-view-bar').classList.contains('hidden')).toBe(false);
+    expect([viewOff(sheet), viewOff(output)]).toEqual([false, true]);
+
+    const source = window.document.querySelector('input[name="songView"][value="source"]');
+    source.checked = true;
+    source.dispatchEvent(new window.Event('change', { bubbles: true }));
+    expect([viewOff(sheet), viewOff(output)]).toEqual([true, false]);
+    expect(window.document.getElementById('song-source-label').textContent).toBe('LaTeX');
+
+    // Still the source after switching formats, now labeled ChordPro.
+    const chordpro = window.document.querySelector('#form-song input[name="songFormat"][value="chordpro"]');
+    chordpro.checked = true;
+    chordpro.dispatchEvent(new window.Event('change', { bubbles: true }));
+    expect([viewOff(sheet), viewOff(output)]).toEqual([true, false]);
+    expect(window.document.getElementById('song-source-label').textContent).toBe('ChordPro');
   });
 
   it('prints the sheet from its own button', () => {

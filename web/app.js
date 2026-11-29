@@ -1028,6 +1028,20 @@ function renderSongSheet(container, sheet) {
   });
 }
 
+// Sheet or source: one at a time, so the output column isn't two copies
+// of the song. song-view-off (not .hidden) hides the other, so the print
+// rules can still show the sheet when the source is on screen.
+function songView() {
+  var checked = document.querySelector('input[name="songView"]:checked');
+  return checked ? checked.value : 'sheet';
+}
+
+function applySongView() {
+  var source = songView() === 'source';
+  $('song-sheet').classList.toggle('song-view-off', source);
+  $('song-output').classList.toggle('song-view-off', !source);
+}
+
 function setSongResult(data) {
   lastSong = data;
   $('song-output').textContent = data ? data.output : '';
@@ -1035,10 +1049,14 @@ function setSongResult(data) {
   if (data) {
     renderSongSheet(sheetEl, data.sheet);
     show(sheetEl);
+    show($('song-view-bar'));
+    $('song-source-label').textContent = data.format === 'chordpro' ? 'ChordPro' : 'LaTeX';
   } else {
     sheetEl.innerHTML = '';
     hide(sheetEl);
+    hide($('song-view-bar'));
   }
+  applySongView();
   $('song-copy').disabled = !data;
   $('song-save').disabled = !data;
   $('song-print').disabled = !data;
@@ -1102,6 +1120,10 @@ function initSongForm() {
     if (!lastSong) return;
     var mimeType = lastSong.format === 'latex' ? 'application/x-tex' : 'text/plain';
     triggerDownload(songFileName(lastSong), lastSong.output, mimeType);
+  });
+
+  document.querySelectorAll('input[name="songView"]').forEach(function (input) {
+    input.addEventListener('change', applySongView);
   });
 
   // The print rules in styles.css show only the sheet, so the browser's
