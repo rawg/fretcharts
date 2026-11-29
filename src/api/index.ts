@@ -13,6 +13,8 @@ import { handleTriads } from "./triads";
 import { invalid, errorResult, ApiResult } from "./result";
 
 export type { ApiResult, RenderOutput } from "./result";
+export { handleSong } from "./song";
+export type { SongOutput, SongResult } from "./song";
 
 const ROUTES: Record<string, (body: unknown) => ApiResult> = {
   "/chart": handleChart,

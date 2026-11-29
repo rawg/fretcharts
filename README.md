@@ -1011,7 +1011,7 @@ marker below the nut leaves notes unbaked with an alert, rather than
 attempting it.
 
 The tabs are grouped as **Start** | **Chord**, **Chord sheet** (bulk CSV),
-**Triads**, **Scale**, **Neck** | **File** (a raw FretCharts file). The page
+**Triads**, **Scale**, **Neck**, **Song** | **File** (a raw FretCharts file). The page
 reopens whichever tab was used last (remembered in `localStorage`), or Start
 on a first visit; a `#doc=` link opens its own tab instead.
 
@@ -1028,6 +1028,18 @@ and shows the generated CSV below it. **Download CSV** (shown with the result) s
 **Send to Chord sheet** copies the CSV and the grid/styling options into
 the Chord sheet tab, where its FretCharts File and Copy link buttons and
 per-chart defaults apply as usual.
+
+The Song tab is the web version of [`fretcharts-song`](#song-sheets-fretcharts-song).
+It has the same title, artist, capo, meter, transpose, and accidentals
+options, and converts to LaTeX or ChordPro as you type, with no render
+button. **Copy** puts the output on the clipboard, and **Download** saves it
+as `.tex` or `.cho`, named after the title. The song's chords are listed
+above the output. **Find triads** sends them to the Triads tab. Slash chords
+are reduced to their upper chord (`Am/G` → `Am`). Chords a triad can't play,
+like `D9`, `D7sus4`, and `N.C.`, are left out and listed in a note there.
+It isn't one of the `src/api` render routes, since there's no SVG:
+`src/api/song.ts` returns the text, and the engine exposes it as
+`convertSong`.
 
 The Neck and File tabs also show an amber warning box
 above the rendered result when the render produces
@@ -1128,5 +1140,5 @@ seconds.
 | `src/cli.ts` | Command-line entry point. |
 | `src/songsheet.ts` | Song sheets: parses chords-over-lyrics text, transposes chord symbols, and writes LaTeX (`songs` package) or ChordPro. I/O-free. |
 | `src/songCli.ts` | `fretcharts-song` entry point. |
-| `src/api/` | The web UI's request handlers (`/chart`, `/bulk`, `/neck`, `/document`, `/triads`): validate a form's JSON-shaped request and return SVG plus any warnings/CSV. |
+| `src/api/` | The web UI's request handlers (`/chart`, `/bulk`, `/neck`, `/document`, `/triads`): validate a form's JSON-shaped request and return SVG plus any warnings/CSV. `song.ts` is the Song tab's text-only converter. |
 | `src/browser/engine.ts` | Browser entry point (bundled to `web/engine.js` by `scripts/build-web.mjs`): calls `src/api` and rasterizes PNGs on a `<canvas>`. |

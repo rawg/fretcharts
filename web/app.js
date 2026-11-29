@@ -548,6 +548,7 @@ var MODE_TABS = [
   { tab: 'tab-triads', panel: 'panel-triads' },
   { tab: 'tab-scale', panel: 'panel-scale' },
   { tab: 'tab-neck', panel: 'panel-neck' },
+  { tab: 'tab-song', panel: 'panel-song' },
   { tab: 'tab-document', panel: 'panel-document' }
 ];
 
@@ -848,6 +849,7 @@ function initTriadsForm() {
     body.format = getCheckedRadioValue(form, 'format') || 'svg';
 
     setTriadsCsv(null);
+    hide($('triads-warning'));
     submitChart('/triads', body, {
       errorEl: errorEl,
       loadingEl: $('triads-loading'),
@@ -876,6 +878,136 @@ function initTriadsForm() {
     TabControl.activateTab('tab-bulk');
     refreshAllDocumentPreviews();
   });
+}
+
+// ---------------------------------------------------------------------------
+// Song mode
+//
+// Chords-over-lyrics text in, LaTeX (songs package) or ChordPro out,
+// converted on every edit -- the engine's convertSong is synchronous and
+// cheap, and there's no SVG to render. "Find triads" hands the song's
+// chords to the Triads tab, the way Triads hands its CSV to Chord sheet.
+// ---------------------------------------------------------------------------
+
+var SONG_FILE_EXTENSIONS = { latex: '.tex', chordpro: '.cho' };
+
+// The most recent successful conversion's data, or null.
+var lastSong = null;
+
+function buildSongFields() {
+  var body = collectFields([
+    { name: 'title', el: $('song-title'), type: 'text' },
+    { name: 'artist', el: $('song-artist'), type: 'text' },
+    { name: 'capo', el: $('song-capo'), type: 'text' },
+    { name: 'meter', el: $('song-meter'), type: 'text' },
+    { name: 'transpose', el: $('song-transpose'), type: 'number' },
+    { name: 'accidentals', el: $('song-accidentals'), type: 'text' }
+  ]);
+  // The lyrics' own spacing lines chords up, so the text is sent untrimmed.
+  var text = $('song-text').value;
+  if (text.trim() !== '') body.text = text;
+  body.format = getCheckedRadioValue($('form-song'), 'songFormat') || 'latex';
+  return body;
+}
+
+// A filename from the song's title: "Will the Circle" -> "will-the-circle.tex".
+function songFileName(data) {
+  var slug = String(data.title || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return (slug || 'song') + SONG_FILE_EXTENSIONS[data.format];
+}
+
+function setSongResult(data) {
+  lastSong = data;
+  $('song-output').textContent = data ? data.output : '';
+  $('song-copy').disabled = !data;
+  $('song-save').disabled = !data;
+  $('song-to-triads').disabled = !data || data.triadChords.length === 0;
+  var format = getCheckedRadioValue($('form-song'), 'songFormat') || 'latex';
+  $('song-save').textContent = 'Download ' + SONG_FILE_EXTENSIONS[format];
+  hide($('song-copy-status'));
+
+  var chordsEl = $('song-chords');
+  if (data && data.chords.length > 0) {
+    chordsEl.textContent = 'Chords: ' + data.chords.join(' ');
+    show(chordsEl);
+  } else {
+    hide(chordsEl);
+  }
+}
+
+function convertSongForm() {
+  var errorEl = $('song-error');
+  var body = buildSongFields();
+  hide(errorEl);
+  if (body.text === undefined) {
+    setSongResult(null);
+    return;
+  }
+  var engine = window.ChordChartsEngine;
+  var result = engine && engine.convertSong
+    ? engine.convertSong(body)
+    : { ok: false, error: 'The converter did not load. Try reloading the page.' };
+  if (result.ok) {
+    setSongResult(result.data);
+  } else {
+    setSongResult(null);
+    showError(errorEl, result.error);
+  }
+}
+
+function initSongForm() {
+  var form = $('form-song');
+  form.addEventListener('input', convertSongForm);
+  form.addEventListener('change', convertSongForm);
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    convertSongForm();
+  });
+
+  $('song-copy').addEventListener('click', function () {
+    if (!lastSong) return;
+    var statusEl = $('song-copy-status');
+    copyToClipboard(lastSong.output).then(
+      function () {
+        showShareStatus(statusEl, 'Copied to clipboard!');
+      },
+      function () {
+        showShareStatus(statusEl, "Couldn't copy. Select the text below and copy it instead.");
+      }
+    );
+  });
+
+  $('song-save').addEventListener('click', function () {
+    if (!lastSong) return;
+    var mimeType = lastSong.format === 'latex' ? 'application/x-tex' : 'text/plain';
+    triggerDownload(songFileName(lastSong), lastSong.output, mimeType);
+  });
+
+  $('song-to-triads').addEventListener('click', function () {
+    if (!lastSong || lastSong.triadChords.length === 0) return;
+    $('triads-chords').value = lastSong.triadChords.join(' ');
+    var title = $('song-title').value.trim();
+    if (title && !$('triads-collectionLabel').value.trim()) $('triads-collectionLabel').value = title;
+    setTriadsCsv(null);
+    $('triads-result').innerHTML = '';
+    hide($('triads-error'));
+    var warningEl = $('triads-warning');
+    if (lastSong.skippedTriadChords.length > 0) {
+      warningEl.textContent =
+        'Left out chords a triad can\'t play: ' +
+        lastSong.skippedTriadChords.join(', ') +
+        '. Slash chords use their upper chord.';
+      show(warningEl);
+    } else {
+      hide(warningEl);
+    }
+    TabControl.activateTab('tab-triads');
+  });
+
+  convertSongForm();
 }
 
 // ---------------------------------------------------------------------------
@@ -1935,6 +2067,7 @@ document.addEventListener('DOMContentLoaded', function () {
   initSingleForm();
   initBulkForm();
   initTriadsForm();
+  initSongForm();
   initMarkerRows('scale');
   initScaleForm();
   initMarkerRows('neck');

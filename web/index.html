@@ -22,6 +22,7 @@
     <button type="button" id="tab-triads" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-triads">Triads</button>
     <button type="button" id="tab-scale" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scale">Scale</button>
     <button type="button" id="tab-neck" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-neck">Neck</button>
+    <button type="button" id="tab-song" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-song">Song</button>
     <span class="mode-divider" role="presentation"></span>
     <button type="button" id="tab-document" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-document">File</button>
   </nav>
@@ -531,6 +532,7 @@
 
     <div class="panel-output">
       <div id="triads-error" class="error-box hidden" role="alert"></div>
+      <div id="triads-warning" class="warning-box hidden" role="status"></div>
       <div id="triads-loading" class="loading-box hidden">Searching...</div>
       <div id="triads-result" class="result-box"></div>
       <div id="triads-csv-panel" class="result-extras hidden">
@@ -823,6 +825,79 @@
     </div>
   </section>
 
+  <!-- ============ SONG SHEET MODE ============ -->
+  <section id="panel-song" class="mode-panel" role="tabpanel" aria-labelledby="tab-song">
+    <div class="panel-layout">
+    <div class="panel-input">
+    <p class="panel-intro song-intro">Paste a song with its chords written over the lyrics. It becomes LaTeX for the <a href="https://songs.sourceforge.net/">songs</a> package, or <a href="https://www.chordpro.org/">ChordPro</a>, as you type.</p>
+    <form id="form-song">
+      <fieldset>
+        <legend>Song</legend>
+        <div class="field-grid">
+          <div class="field">
+            <label for="song-title">Title</label>
+            <input type="text" id="song-title" name="title" placeholder="From a # line" />
+          </div>
+          <div class="field">
+            <label for="song-artist">Artist</label>
+            <input type="text" id="song-artist" name="artist" />
+          </div>
+          <div class="field">
+            <label for="song-capo">Capo</label>
+            <input type="number" id="song-capo" name="capo" min="0" max="24" step="1" placeholder="None" />
+          </div>
+          <div class="field">
+            <label for="song-meter">Meter</label>
+            <input type="text" id="song-meter" name="meter" placeholder="4/4" />
+          </div>
+          <div class="field">
+            <label for="song-transpose">Transpose</label>
+            <input type="number" id="song-transpose" name="transpose" step="1" placeholder="0" title="Half steps; negative moves down" />
+          </div>
+          <div class="field">
+            <label for="song-accidentals">Accidentals</label>
+            <select id="song-accidentals" name="accidentals">
+              <option value="" selected>From the key</option>
+              <option value="sharp">Sharps</option>
+              <option value="flat">Flats</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Chords and lyrics</legend>
+        <div class="field">
+          <label for="song-text" class="visually-hidden">Chords and lyrics</label>
+          <textarea id="song-text" name="text" rows="18" class="song-text" spellcheck="false" placeholder="# Will the Circle Be Unbroken?&#10;[Chorus]&#10;G                  G7&#10;Will the circle be unbroken&#10;C                 G&#10;By and by, by and by?"></textarea>
+          <details class="hint-details">
+            <summary>How it's read</summary>
+            <p class="hint"><code># Title</code> sets the title. <code>[Verse 1]</code>, <code>[Chorus]</code>, or <code>[Bridge]</code> on a line of its own starts a section, and an empty <code>[Chorus]</code> repeats the chorus. A line of nothing but chords goes over the line below it; chords with no lyrics under them stay a line of chords. A blank line ends a section.</p>
+          </details>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <div class="segmented format-toggle" role="radiogroup" aria-label="Output format">
+          <label><input type="radio" name="songFormat" value="latex" checked />LaTeX</label>
+          <label><input type="radio" name="songFormat" value="chordpro" />ChordPro</label>
+        </div>
+        <button type="button" id="song-copy" class="btn-secondary" disabled>Copy</button>
+        <button type="button" id="song-save" class="btn-secondary" disabled>Download .tex</button>
+        <button type="button" id="song-to-triads" class="btn-secondary" disabled>Find triads</button>
+      </div>
+      <p id="song-copy-status" class="hint share-status hidden"></p>
+    </form>
+    </div>
+
+    <div class="panel-output">
+      <div id="song-error" class="error-box hidden" role="alert"></div>
+      <p id="song-chords" class="hint hidden"></p>
+      <pre id="song-output" class="document-preview-text song-output" aria-live="polite"></pre>
+    </div>
+    </div>
+  </section>
+
   <!-- ============ FRETCHARTS FILE MODE ============ -->
   <section id="panel-document" class="mode-panel" role="tabpanel" aria-labelledby="tab-document">
     <div class="panel-layout">
@@ -881,6 +956,7 @@
             <dt>Triads</dt><dd>Find triad voicings for a progression, close together on three strings.</dd>
             <dt>Scale</dt><dd>A five-fret box with any number of notes per string.</dd>
             <dt>Neck</dt><dd>A long stretch of the fretboard, drawn sideways.</dd>
+            <dt>Song</dt><dd>Turn chords written over lyrics into LaTeX or ChordPro, and find triads for its chords.</dd>
             <dt>File</dt><dd>Open, paste, or edit a FretCharts file directly.</dd>
           </dl>
         </section>

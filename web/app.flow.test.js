@@ -21,6 +21,7 @@
 
 import { compareVersions, isVersion } from '../src/version';
 import { stringCountFor, stringifyPerStringCompact } from '../src/chartFieldResolver';
+import { handleSong } from '../src/api/song';
 import { describe, it, expect } from 'vitest';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import * as fs from 'fs';
@@ -53,6 +54,7 @@ function loadApp(url, { lastTab = 'tab-single' } = {}) {
     },
     stringCountFor,
     stringifyPerStringCompact,
+    convertSong: handleSong,
   };
 
   // documentSync.js/app.js are loaded as <script src> tags in index.html,
@@ -90,6 +92,7 @@ function loadApp(url, { lastTab = 'tab-single' } = {}) {
   window.initSingleForm();
   window.initBulkForm();
   window.initTriadsForm();
+  window.initSongForm();
   window.initMarkerRows('scale');
   window.initScaleForm();
   window.initMarkerRows('neck');
@@ -1421,3 +1424,133 @@ describe('web UI: FretCharts file versions', () => {
   });
 });
 
+
+describe('web UI: song tab', () => {
+  const SONG = '# Circle Song\n[Verse]\nG     Am/G  D9\nHello world there\n';
+
+  function typeSong(window, text) {
+    const textArea = window.document.getElementById('song-text');
+    textArea.value = text;
+    textArea.dispatchEvent(new window.Event('input', { bubbles: true }));
+  }
+
+  function setField(window, id, value) {
+    const el = window.document.getElementById(id);
+    el.value = value;
+    el.dispatchEvent(new window.Event('input', { bubbles: true }));
+  }
+
+  it('is a tab that activates its panel', () => {
+    const window = loadApp();
+    window.document.getElementById('tab-song').click();
+    expect(isActive(window, 'panel-song')).toBe(true);
+    expect(isActive(window, 'panel-single')).toBe(false);
+  });
+
+  it('starts empty, with its buttons disabled', () => {
+    const window = loadApp();
+    expect(window.document.getElementById('song-output').textContent).toBe('');
+    expect(window.document.getElementById('song-copy').disabled).toBe(true);
+    expect(window.document.getElementById('song-save').disabled).toBe(true);
+    expect(window.document.getElementById('song-to-triads').disabled).toBe(true);
+  });
+
+  it('converts to LaTeX as you type, using the metadata fields', () => {
+    const window = loadApp();
+    setField(window, 'song-artist', 'Someone');
+    setField(window, 'song-capo', '3');
+    typeSong(window, SONG);
+    const output = window.document.getElementById('song-output').textContent;
+    expect(output).toMatch(/^\\beginsong\{Circle Song\}\[by=\{Someone\}\]\n\\capo\{3\}\n/);
+    expect(output).toContain('\\[G]Hello \\[Am/G]world \\[D9]there');
+    expect(window.document.getElementById('song-chords').textContent).toBe('Chords: G Am/G D9');
+    expect(window.document.getElementById('song-save').disabled).toBe(false);
+  });
+
+  it('switches to ChordPro and transposes', () => {
+    const window = loadApp();
+    typeSong(window, SONG);
+    setField(window, 'song-transpose', '2');
+    const chordpro = window.document.querySelector('#form-song input[name="songFormat"][value="chordpro"]');
+    chordpro.checked = true;
+    chordpro.dispatchEvent(new window.Event('change', { bubbles: true }));
+    expect(window.document.getElementById('song-output').textContent).toContain('[A]Hello [Bm/A]world [E9]there');
+    expect(window.document.getElementById('song-save').textContent).toBe('Download .cho');
+  });
+
+  it('shows bad metadata as an error and disables the buttons', () => {
+    const window = loadApp();
+    typeSong(window, SONG);
+    setField(window, 'song-meter', '4');
+    const errorEl = window.document.getElementById('song-error');
+    expect(errorEl.classList.contains('hidden')).toBe(false);
+    expect(errorEl.textContent).toContain('invalid meter');
+    expect(window.document.getElementById('song-output').textContent).toBe('');
+    expect(window.document.getElementById('song-copy').disabled).toBe(true);
+
+    setField(window, 'song-meter', '6/8');
+    expect(errorEl.classList.contains('hidden')).toBe(true);
+    expect(window.document.getElementById('song-output').textContent).toContain('\\meter{6}{8}');
+  });
+
+  it('downloads the output, named after the title', async () => {
+    const window = loadApp();
+    typeSong(window, SONG);
+    let capturedBlob;
+    let capturedName;
+    window.URL.createObjectURL = function (blob) {
+      capturedBlob = blob;
+      return 'blob:mock';
+    };
+    window.URL.revokeObjectURL = function () {};
+    const click = window.HTMLAnchorElement.prototype.click;
+    window.HTMLAnchorElement.prototype.click = function () {
+      capturedName = this.download;
+    };
+    window.document.getElementById('song-save').click();
+    window.HTMLAnchorElement.prototype.click = click;
+    expect(capturedName).toBe('circle-song.tex');
+    expect(await readBlobText(window, capturedBlob)).toBe(window.document.getElementById('song-output').textContent);
+  });
+
+  it('copies the output to the clipboard', async () => {
+    const window = loadApp();
+    typeSong(window, SONG);
+    let copied;
+    window.navigator.clipboard = {
+      writeText: function (text) {
+        copied = text;
+        return Promise.resolve();
+      },
+    };
+    window.document.getElementById('song-copy').click();
+    const statusEl = window.document.getElementById('song-copy-status');
+    await waitFor(function () {
+      return !statusEl.classList.contains('hidden');
+    });
+    expect(copied).toBe(window.document.getElementById('song-output').textContent);
+    expect(statusEl.textContent).toContain('Copied');
+  });
+
+  it('sends the chords a triad can play to the Triads tab, noting the rest', () => {
+    const window = loadApp();
+    typeSong(window, SONG);
+    window.document.getElementById('song-to-triads').click();
+    expect(isActive(window, 'panel-triads')).toBe(true);
+    expect(window.document.getElementById('triads-chords').value).toBe('G Am');
+    expect(window.document.getElementById('triads-collectionLabel').value).toBe('');
+    const warningEl = window.document.getElementById('triads-warning');
+    expect(warningEl.classList.contains('hidden')).toBe(false);
+    expect(warningEl.textContent).toContain('D9');
+  });
+
+  it('labels the triads with an explicit title and hides the note when nothing is left out', () => {
+    const window = loadApp();
+    setField(window, 'song-title', 'My Song');
+    typeSong(window, 'G   C\nla la');
+    window.document.getElementById('song-to-triads').click();
+    expect(window.document.getElementById('triads-chords').value).toBe('G C');
+    expect(window.document.getElementById('triads-collectionLabel').value).toBe('My Song');
+    expect(window.document.getElementById('triads-warning').classList.contains('hidden')).toBe(true);
+  });
+});
