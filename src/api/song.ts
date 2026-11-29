@@ -78,7 +78,8 @@ export function handleSong(body: unknown): SongResult {
       return { ok: false, error: 'accidentals must be "sharp" or "flat"' };
     }
 
-    const capo = optionalText(req.capo, "capo");
+    // A number from a FretCharts file, or the text typed into the form.
+    const capo = typeof req.capo === "number" ? String(req.capo) : optionalText(req.capo, "capo");
     const meter = optionalText(req.meter, "meter");
     const meta: ConvertSongOptions = {
       title: optionalText(req.title, "title"),

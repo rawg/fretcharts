@@ -540,3 +540,56 @@ describe('DocumentSync neck brackets', () => {
     expect(DocumentSync.parse(text).fields.brackets).toEqual([{ startFret: 5, endFret: 7, label: 'Box 1' }]);
   });
 });
+
+describe('DocumentSync type: song', () => {
+  const FIELDS = {
+    title: 'Circle',
+    artist: 'A: B',
+    capo: 2,
+    meter: '3/4',
+    transpose: -1,
+    accidentals: 'flat',
+    format: 'chordpro',
+    text: '    G     C\nla la la la\n\n[Chorus]\n# not a comment\nD\nyes\n',
+  };
+
+  it('writes metadata first and the text last, with |2 for a text that starts with spaces', () => {
+    const text = DocumentSync.stringify('song', FIELDS);
+    expect(text).toBe(
+      [
+        'type: song',
+        'title: Circle',
+        'artist: "A: B"',
+        'capo: 2',
+        'meter: 3/4',
+        'transpose: -1',
+        'accidentals: flat',
+        'format: chordpro',
+        'text: |2',
+        '      G     C',
+        '  la la la la',
+        '',
+        '  [Chorus]',
+        '  # not a comment',
+        '  D',
+        '  yes',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('round-trips through parse', () => {
+    expect(DocumentSync.parse(DocumentSync.stringify('song', FIELDS))).toEqual({ type: 'song', fields: FIELDS });
+  });
+
+  it('writes a plain | when the text starts at the margin', () => {
+    expect(DocumentSync.stringify('song', { text: 'G\nla\n' })).toBe('type: song\ntext: |\n  G\n  la\n');
+  });
+
+  it('reads indentation and chomping indicators', () => {
+    expect(DocumentSync.parse('type: song\ntext: |2-\n    G\n  la\n').fields.text).toBe('  G\nla');
+    expect(DocumentSync.parse('type: song\ntext: |-\n  la\n').fields.text).toBe('la');
+    expect(DocumentSync.parse('type: song\ntext: |+\n  la\n\n').fields.text).toBe('la\n\n');
+    expect(DocumentSync.parse('type: song\ntext: |-2\n    la\n').fields.text).toBe('  la');
+  });
+});

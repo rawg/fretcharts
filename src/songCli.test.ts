@@ -80,3 +80,43 @@ describe("runSong", () => {
     expect(cap.stderr).toMatch(/ENOENT/);
   });
 });
+
+describe("runSong with FretCharts files", () => {
+  let cap: ReturnType<typeof capture>;
+  let dir: string;
+  beforeEach(() => {
+    cap = capture();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "song-file-"));
+  });
+  afterEach(() => {
+    cap.restore();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("writes a type: song file, trimming line ends, and reads it back with flags overriding", async () => {
+    const yamlPath = path.join(dir, "song.yaml");
+    expect(await runSong(["--output", yamlPath, "--capo", "1", "--meter", "6/8", "--format", "chordpro"], () => "  G   C   \nla la la\n")).toBe(0);
+    const written = fs.readFileSync(yamlPath, "utf8");
+    expect(written).toMatch(/^type: song\nversion: /);
+    expect(written).toContain("text: |2\n    G   C\n  la la la\n");
+    expect(written).toContain("meter: 6/8");
+
+    expect(await runSong([yamlPath])).toBe(0);
+    expect(cap.stdout).toMatch(/^\{capo: 1\}\n\{time: 6\/8\}\n/);
+    expect(await runSong([yamlPath, "--format", "latex", "--capo", "4"])).toBe(0);
+    expect(cap.stdout).toContain("\\capo{4}");
+  });
+
+  it("infers the format from --output's extension", async () => {
+    const cho = path.join(dir, "out.cho");
+    expect(await runSong(["--output", cho], () => SONG)).toBe(0);
+    expect(fs.readFileSync(cho, "utf8")).toMatch(/^\{title: From File\}/);
+  });
+
+  it("refuses a FretCharts file of another type", async () => {
+    const chord = path.join(dir, "chord.yaml");
+    fs.writeFileSync(chord, "type: chord\nnotation: x02220\n");
+    expect(await runSong([chord])).toBe(1);
+    expect(cap.stderr).toMatch(/type: chord FretCharts file, not a song/);
+  });
+});

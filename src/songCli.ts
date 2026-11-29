@@ -3,13 +3,26 @@
 /**
  * `fretcharts-song`: converts a chords-over-lyrics text file (see
  * ./songsheet) to LaTeX for the `songs` package, to ChordPro, or to a list
- * of its chords. Same testability split as ./cli: `parseSongArgs` and
+ * of its chords. A .yaml/.yml/.json input is read as a `type: song`
+ * FretCharts file, and a .yaml/.yml/.json --output writes one (see
+ * ./document). Same testability split as ./cli: `parseSongArgs` and
  * `runSong` never touch `process.argv` or call `process.exit`.
  */
 
 import * as fs from "fs";
 import { Command, CommanderError, InvalidArgumentError } from "commander";
-import { ConvertSongOptions, SONG_FORMATS, SongFormat, SongSheetError, convertSong, parseCapo, parseMeter } from "./songsheet";
+import {
+  ConvertSongOptions,
+  SONG_FORMATS,
+  SongFormat,
+  SongSheetError,
+  formatMeter,
+  parseCapo,
+  parseMeter,
+  songFormatForPath,
+} from "./songsheet";
+import { SongDocument, parseDocumentWithWarnings, songDocumentText } from "./document";
+import { isDocumentOutputPath, writeDocumentOutput } from "./outputWriter";
 import { TuningError } from "./tuning";
 import { VERSION } from "./version";
 
@@ -45,15 +58,18 @@ function buildProgram(): Command {
         "or list the chords it uses.",
     )
     .version(VERSION)
-    .argument("[file]", 'chords-over-lyrics text file; omit or use "-" to read stdin')
-    .option("--format <format>", `output format: ${SONG_FORMATS.join(", ")} (default latex)`)
+    .argument("[file]", 'chords-over-lyrics text file, or a type: song .yaml/.json file; omit or use "-" to read text from stdin')
+    .option(
+      "--format <format>",
+      `output format: ${SONG_FORMATS.join(", ")}. Default: from --output's extension (.tex, .cho), else latex`,
+    )
     .option("--title <title>", 'song title; overrides a "# Title" line in the input')
     .option("--artist <artist>", "artist or composer")
     .option("--capo <fret>", "capo fret", asInvalidArgument(parseCapo))
     .option("--meter <meter>", 'time signature, e.g. "3/4"', asInvalidArgument(parseMeter))
     .option("--transpose <n>", "move every chord by n half steps (negative = down)", parseTranspose)
     .option("--accidentals <kind>", '"sharp" or "flat" for transposed chords. Default: guessed from the new key')
-    .option("--output <path>", "write to this file instead of stdout")
+    .option("--output <path>", "write to this file instead of stdout; .yaml/.yml/.json writes a type: song FretCharts file")
     .exitOverride();
 }
 
@@ -93,13 +109,55 @@ export function parseSongArgs(argv: string[]): SongCliOptions {
   };
 }
 
+/** Trailing spaces never matter to the parser, and they'd keep YAML from writing the text as a readable block. */
+function trimLineEnds(text: string): string {
+  return text.replace(/[ \t]+(?=\r?\n|$)/g, "");
+}
+
+/**
+ * The input as a song document -- read from a type: song file, or wrapped
+ * around plain text -- with every flag given taking precedence over the
+ * file's own fields.
+ */
+function loadSongDocument(options: SongCliOptions, readStdin: () => string): SongDocument {
+  const fromStdin = options.input === undefined || options.input === "-";
+  const raw = fromStdin ? readStdin() : fs.readFileSync(options.input as string, "utf8");
+
+  let doc: SongDocument;
+  if (!fromStdin && isDocumentOutputPath(options.input)) {
+    const { doc: parsed, warnings } = parseDocumentWithWarnings(raw);
+    for (const warning of warnings) process.stderr.write(`warning: ${warning}\n`);
+    if (parsed.type !== "song") {
+      throw new SongSheetError(`${options.input} is a type: ${parsed.type} FretCharts file, not a song (type: song)`);
+    }
+    doc = parsed;
+  } else {
+    doc = { type: "song", text: trimLineEnds(raw) };
+  }
+
+  const c = options.convert;
+  if (c.title !== undefined) doc.title = c.title;
+  if (c.artist !== undefined) doc.artist = c.artist;
+  if (c.capo !== undefined) doc.capo = c.capo;
+  if (c.meter !== undefined) doc.meter = formatMeter(c.meter);
+  if (c.transpose !== undefined) doc.transpose = c.transpose;
+  if (c.accidental !== undefined) doc.accidentals = c.accidental;
+  if (c.format !== undefined) doc.format = c.format;
+  return doc;
+}
+
 export async function runSong(argv: string[], readStdin: () => string = () => fs.readFileSync(0, "utf8")): Promise<number> {
   try {
     const options = parseSongArgs(argv);
-    const text = options.input === undefined || options.input === "-" ? readStdin() : fs.readFileSync(options.input, "utf8");
-    const result = convertSong(text, options.convert);
-    if (options.output !== undefined) {
-      fs.writeFileSync(options.output, result);
+    const doc = loadSongDocument(options, readStdin);
+    const output = options.output ?? doc.output;
+    if (isDocumentOutputPath(output)) {
+      return writeDocumentOutput(doc, output);
+    }
+
+    const result = songDocumentText(doc, options.convert.format ?? songFormatForPath(output));
+    if (output !== undefined) {
+      fs.writeFileSync(output, result);
     } else {
       process.stdout.write(result);
     }

@@ -10,7 +10,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vm from 'vm';
 import { fileURLToPath } from 'url';
-import { handleRequest } from '../src/api';
+import { handleRequest, handleSong } from '../src/api';
+import { createRequire } from 'module';
+
+const DocumentSync = createRequire(import.meta.url)('./documentSync.js');
 
 const WEB_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -25,14 +28,25 @@ const examples = loadGallery();
 describe('gallery examples', () => {
   it('covers every document type', () => {
     const types = new Set(examples.map((ex) => /^type: (\w+)/m.exec(ex.document)[1]));
-    expect([...types].sort()).toEqual(['chord', 'chords', 'neck', 'scale']);
+    expect([...types].sort()).toEqual(['chord', 'chords', 'neck', 'scale', 'song']);
   });
 
   it('has unique ids', () => {
     expect(new Set(examples.map((ex) => ex.id)).size).toBe(examples.length);
   });
 
-  it.each(examples.map((ex) => [ex.id, ex]))('%s renders without errors or warnings', (_id, ex) => {
+  const isSong = (ex) => /^type: song$/m.test(ex.document);
+
+  // Song examples convert to text, the way the gallery shows them (see
+  // renderSongGalleryCard in app.js), not through /document.
+  it.each(examples.filter(isSong).map((ex) => [ex.id, ex]))('%s converts without errors', (_id, ex) => {
+    const result = handleSong(DocumentSync.parse(ex.document).fields);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.output).toMatch(/^\\beginsong/);
+    expect(result.data.chords.length).toBeGreaterThan(0);
+  });
+
+  it.each(examples.filter((ex) => !isSong(ex)).map((ex) => [ex.id, ex]))('%s renders without errors or warnings', (_id, ex) => {
     const result = handleRequest('/document', { document: ex.document, format: 'svg' });
     if (!result.ok) throw new Error(result.error);
     expect(result.data.svg).toMatch(/^<svg|<svg /);

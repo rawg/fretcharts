@@ -910,6 +910,42 @@ function buildSongFields() {
   return body;
 }
 
+// The Song tab's fields as a type: song FretCharts file's fields (see
+// src/document.ts's SongDocument): capo and transpose as numbers, format
+// only when it isn't the default, and line-end spaces trimmed from the
+// text, as fretcharts-song does when it writes one.
+function buildSongDocumentFields() {
+  var fields = collectFields([
+    { name: 'title', el: $('song-title'), type: 'text' },
+    { name: 'artist', el: $('song-artist'), type: 'text' },
+    { name: 'capo', el: $('song-capo'), type: 'number' },
+    { name: 'meter', el: $('song-meter'), type: 'text' },
+    { name: 'transpose', el: $('song-transpose'), type: 'number' },
+    { name: 'accidentals', el: $('song-accidentals'), type: 'text' }
+  ]);
+  var format = getCheckedRadioValue($('form-song'), 'songFormat');
+  if (format && format !== 'latex') fields.format = format;
+  var text = $('song-text').value.replace(/[ \t]+$/gm, '');
+  if (text.trim() !== '') fields.text = text;
+  return fields;
+}
+
+function populateSongForm(fields) {
+  var str = function (v) {
+    return v === undefined || v === null ? '' : String(v);
+  };
+  $('song-title').value = str(fields.title);
+  $('song-artist').value = str(fields.artist);
+  $('song-capo').value = str(fields.capo);
+  $('song-meter').value = str(fields.meter);
+  $('song-transpose').value = str(fields.transpose);
+  $('song-accidentals').value = fields.accidentals === 'sharp' || fields.accidentals === 'flat' ? fields.accidentals : '';
+  $('song-text').value = str(fields.text);
+  var format = fields.format === 'chordpro' ? 'chordpro' : 'latex';
+  $('form-song').querySelector('input[name="songFormat"][value="' + format + '"]').checked = true;
+  convertSongForm();
+}
+
 // A filename from the song's title: "Will the Circle" -> "will-the-circle.tex".
 function songFileName(data) {
   var slug = String(data.title || '')
@@ -1452,14 +1488,16 @@ var TYPE_TO_TAB = {
   chord: 'tab-single',
   scale: 'tab-scale',
   neck: 'tab-neck',
-  chords: 'tab-bulk'
+  chords: 'tab-bulk',
+  song: 'tab-song'
 };
 
 var POPULATE_FOR_TYPE = {
   chord: populateSingleForm,
   scale: populateScaleForm,
   neck: populateNeckForm,
-  chords: populateBulkForm
+  chords: populateBulkForm,
+  song: populateSongForm
 };
 
 // Shared by initDocumentUpload (below) and loadFromPermalink -- both start
@@ -1623,6 +1661,7 @@ function initDownloadButtons() {
   initDownloadButton('neck', 'neck', function () {
     return collectNeckFields(true);
   });
+  initDownloadButton('song', 'song', buildSongDocumentFields);
 
   // Document mode's own text is already exactly what would be
   // downloaded -- no DocumentSync.stringify needed, just save it as-is.
@@ -1739,6 +1778,7 @@ function initShareButtons() {
   initShareButton('neck', 'neck', function () {
     return collectNeckFields(true);
   });
+  initShareButton('song', 'song', buildSongDocumentFields);
 
   // Document mode's own text is already exactly what would be shared --
   // no DocumentSync.stringify needed, just share it as-is.
@@ -1808,6 +1848,7 @@ function initDocumentPreviews() {
   initDocumentPreview('neck', 'neck', function () {
     return collectNeckFields(false);
   });
+  initDocumentPreview('song', 'song', buildSongDocumentFields);
 }
 
 function refreshAllDocumentPreviews() {
@@ -1998,7 +2039,29 @@ function buildGalleryCard(example) {
   return { el: card, example: example, errorEl: errorEl, resultEl: resultEl };
 }
 
+// A type: song example has no SVG: its converted text is shown instead,
+// through the same convertSong the Song tab uses.
+function renderSongGalleryCard(card) {
+  var result;
+  try {
+    result = window.ChordChartsEngine.convertSong(DocumentSync.parse(card.example.document).fields);
+  } catch (err) {
+    result = { ok: false, error: err.message };
+  }
+  if (!result.ok) {
+    showError(card.errorEl, result.error || 'This example failed to convert.');
+    return Promise.resolve();
+  }
+  var pre = document.createElement('pre');
+  pre.className = 'document-preview-text song-output';
+  pre.textContent = result.data.output;
+  card.resultEl.innerHTML = '';
+  card.resultEl.appendChild(pre);
+  return Promise.resolve();
+}
+
 function renderGalleryCard(card) {
+  if (/^type: song$/m.test(card.example.document)) return renderSongGalleryCard(card);
   return window.ChordChartsEngine.render('/document', { document: card.example.document, format: 'svg' }).then(
     function (result) {
       if (!result.ok) {

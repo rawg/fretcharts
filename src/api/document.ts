@@ -70,6 +70,9 @@ export function handleDocument(body: unknown): ApiResult {
     doc.transpose = req.transpose;
   }
 
+  if (doc.type === "song") {
+    return invalid("This is a song sheet (type: song), not a chart. Open it in the Song tab to convert it to LaTeX or ChordPro.");
+  }
   if (doc.stylesheetFile !== undefined) {
     return invalid('stylesheetFile is not supported in the web UI -- use the inline "stylesheet" field instead, or the CLI\'s --file for external file references');
   }

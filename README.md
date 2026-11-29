@@ -591,7 +591,13 @@ fretcharts-song circle.txt --artist "Ada R. Habershon and Charles H. Gabriel" --
 fretcharts-song circle.txt --format chordpro --transpose 2
 fretcharts-song circle.txt --format chords        # G G7 C
 cat circle.txt | fretcharts-song --meter 3/4      # reads stdin with no file, or "-"
+fretcharts-song circle.txt --output circle.cho    # ChordPro, from the extension
+fretcharts-song circle.txt --output circle.yaml   # a type: song FretCharts file
 ```
+
+A `.yaml`, `.yml`, or `.json` input is read as a
+[`type: song`](#type-song) FretCharts file, with any flags given overriding
+its fields.
 
 ```latex
 \beginsong{Will the Circle Be Unbroken?}[by={Ada R. Habershon and Charles H. Gabriel}]
@@ -632,14 +638,14 @@ escaped (`&` → `\&`). Chord names are not: the package typesets `#` inside
 
 | Option | Description |
 |---|---|
-| `--format <format>` | `latex` (default), `chordpro`, or `chords`: the song's distinct chords on one line, in order of first appearance. |
+| `--format <format>` | `latex`, `chordpro`, or `chords`: the song's distinct chords on one line, in order of first appearance. Default: from `--output`'s extension (`.tex`, `.cho`, `.chordpro`), else a song file's own `format`, else `latex`. |
 | `--title <title>` | Song title. Overrides a `# Title` line. |
 | `--artist <artist>` | Artist or composer. |
 | `--capo <fret>` | Capo fret, 0-24. `0` writes no capo. |
 | `--meter <meter>` | Time signature, e.g. `3/4`. LaTeX `\meter`, ChordPro `{time}`. |
 | `--transpose <n>` | Move every chord, including slash basses, by `n` half steps. |
 | `--accidentals <sharp\|flat>` | Spelling for transposed chords. By default it's guessed from the song's new key, based on its first chord: flats for F, Bb, Eb, Ab, and Db major and their relative minors, sharps otherwise. |
-| `--output <path>` | Write to a file instead of stdout. |
+| `--output <path>` | Write to a file instead of stdout. A `.yaml`, `.yml`, or `.json` path writes a `type: song` FretCharts file instead. |
 
 ## Transposing
 
@@ -743,8 +749,7 @@ shell command.
 superset for values), but aren't a 100% guarantee for every edge case —
 prefer `.yaml`/`.yml` if you want the multi-line block scalars below.
 
-A `type:` field selects which of the tool's four artifacts the file
-describes:
+A `type:` field selects what the file describes:
 
 | `type:` | Equivalent to | Required field |
 |---|---|---|
@@ -752,6 +757,11 @@ describes:
 | `scale` | `--notes` | `notes` |
 | `neck` | `--neck --notes` | `notes` |
 | `chords` | `--bulk` | `csv` or `csvFile` |
+| `song` | [`fretcharts-song`](#song-sheets-fretcharts-song) | `text` |
+
+A `song` file is the odd one out: it converts to LaTeX or ChordPro text, not
+an image, and takes only its own fields (see [`type: song`](#type-song)
+below). The rest of this section is about the four chart types.
 
 Every other key is the same internal name used throughout this README's
 CLI reference (`stringLabels`, `fingerPositions`, `noteClasses`,
@@ -762,7 +772,7 @@ CLI reference (`stringLabels`, `fingerPositions`, `noteClasses`,
 `{startFret, endFret, label, className?}` objects. `labelFrets`
 (scale/neck files only) defaults to `true` when omitted -- unlike every
 other boolean field here -- so write `labelFrets: false` explicitly to
-turn it off. `transpose` (all four document types) applies at render time
+turn it off. `transpose` (all four chart types) applies at render time
 to the `notation`/`notes` as written -- see [Transposing](#transposing)
 above.
 **Unrecognized fields are a hard error** (not silently ignored) — a
@@ -890,6 +900,45 @@ here to reject a `defaults` stylesheet *and* a `stylesheet` CSV column
 outright, rather than letting per-row CSS silently leak across the
 composited image.
 
+### `type: song`
+
+A song sheet: the chords-over-lyrics `text` that
+[`fretcharts-song`](#song-sheets-fretcharts-song) reads, plus its options as
+fields. `text` is a block scalar. When its first line starts with spaces,
+as a chord line often does, YAML needs an indentation indicator (`text: |2`)
+so the spaces stay part of the text. The tools write that for you.
+
+```yaml
+type: song
+artist: Ada R. Habershon and Charles H. Gabriel
+capo: 2
+text: |
+  # Will the Circle Be Unbroken?
+  [Chorus]
+  G                  G7
+  Will the circle be unbroken
+  C                 G
+  By and by, by and by?
+```
+
+| Field | Meaning |
+|---|---|
+| `text` | The song. Required. |
+| `title`, `artist` | As `--title`/`--artist`. `title` overrides a `# Title` line in the text. |
+| `capo` | Capo fret, 0-24. |
+| `meter` | Time signature, e.g. `3/4`. |
+| `transpose` | Half steps to move every chord when converting. The text stays as written. |
+| `accidentals` | `sharp` or `flat` for transposed chords. |
+| `format` | `latex` (default), `chordpro`, or `chords`. An output path ending in `.tex` or `.cho` overrides it. |
+| `output` | Default output path. |
+
+Running one writes text: `fretcharts --file song.yaml` prints LaTeX, and
+`--output song.cho` writes ChordPro. An `.svg` or `.png` output is an error.
+`fretcharts-song song.yaml` does the same, and its flags override the
+file's fields. `--bake-transpose` leaves a song's `transpose:` field as it
+is, since renaming chords in the text would knock them out of line with the
+lyrics.
+
 ### Running a FretCharts file
 
 ```bash
@@ -928,6 +977,15 @@ fretcharts --bulk chords.csv --collection-label "Open Chords" --output chords.ya
 # --compact-notes: notes as compact notation (one marker per line) instead
 # of the native YAML marker list.
 fretcharts --notes "6:3:R:root;6:5:2;5:2:b3" --compact-notes --output pentatonic.yaml
+```
+
+`fretcharts-song` writes a `type: song` file the same way, from a text file
+and its flags. Line-end spaces are trimmed from the text first, since they
+never matter to the parser:
+
+```bash
+fretcharts-song circle.txt --capo 2 --output circle.yaml
+fretcharts --file circle.yaml --output circle.tex
 ```
 
 This is the CLI equivalent of the web UI's "FretCharts File" (download) button —
@@ -1017,7 +1075,8 @@ on a first visit; a `#doc=` link opens its own tab instead.
 
 The Start tab has a short overview of the notation, styling, and saving,
 followed by complete example FretCharts files (`web/gallery.js`), each
-beside its live render, covering every `type:`. The examples are only
+beside its live render, covering every `type:` (a song's render is its
+LaTeX). The examples are only
 rendered once Start is shown. **Open in editor** loads one into the tab
 matching its type. `web/gallery.test.js` renders every example, so a
 broken one fails the test suite.
@@ -1033,7 +1092,9 @@ The Song tab is the web version of [`fretcharts-song`](#song-sheets-fretcharts-s
 It has the same title, artist, capo, meter, transpose, and accidentals
 options, and converts to LaTeX or ChordPro as you type, with no render
 button. **Copy** puts the output on the clipboard, and **Download** saves it
-as `.tex` or `.cho`, named after the title. The song's chords are listed
+as `.tex` or `.cho`, named after the title. **FretCharts File** and **Copy
+link** save the tab as a [`type: song`](#type-song) file, and opening one
+fills the tab back in. The song's chords are listed
 above the output. **Find triads** sends them to the Triads tab. Slash chords
 are reduced to their upper chord (`Am/G` → `Am`). Chords a triad can't play,
 like `D9`, `D7sus4`, and `N.C.`, are left out and listed in a note there.
