@@ -564,6 +564,56 @@ The CSV's `root` column marks the string carrying each chord's root, which
 works with a `.root` stylesheet rule. `string-labels` shows each note's
 interval (`R`, `b3`, `5`, `b7`, ...).
 
+## Finding scales (`fretcharts-scale`)
+
+`fretcharts-scale` draws every note of a scale within a range of strings and
+frets. You describe the scale; it works out where the notes fall:
+
+```bash
+fretcharts-scale A minor pentatonic --frets 5-8 --output am-box.svg
+fretcharts-scale A minor pentatonic --output am-neck.png        # frets 0-12
+fretcharts-scale A C D E G --strings 1-3 --frets 5-8           # note names
+fretcharts-scale D mixolydian --tuning DADGBE --note-labels notes --output d.yaml
+```
+
+A scale is either a **tonic and a scale name** or a **list of note names**,
+separated by spaces or commas. In a list, the first note is the root.
+Names are case-insensitive:
+
+| Scale name | Also accepted | Intervals |
+|---|---|---|
+| `major` | `ionian` | R 2 3 4 5 6 7 |
+| `minor` | `aeolian`, `natural minor` | R 2 b3 4 5 b6 b7 |
+| `dorian` | | R 2 b3 4 5 6 b7 |
+| `phrygian` | | R b2 b3 4 5 b6 b7 |
+| `lydian` | | R 2 3 #4 5 6 7 |
+| `mixolydian` | | R 2 3 4 5 6 b7 |
+| `locrian` | | R b2 b3 4 b5 b6 b7 |
+| `major pentatonic` | | R 2 3 5 6 |
+| `minor pentatonic` | | R b3 4 5 b7 |
+| `blues` | `minor blues` | R b3 4 b5 5 b7 |
+| `major blues` | | R 2 b3 3 5 6 |
+
+A named scale is spelled with one letter per degree, so B major has A#
+and Gb major has Cb. A note list keeps the spelling you gave it.
+
+**Which chart.** If the frets fit a [scale chart](#scale-charts), you get
+one. A scale chart fits the open strings plus frets 1-5 (`--frets 0-5`), or
+any five frets higher up (`--frets 5-9`). Anything wider is drawn as a
+[neck diagram](#neck-diagrams) over exactly the frets you asked for.
+
+Each note is labeled with its interval from the root, and roots get the
+`root` class for styling (see [Styling](#styling)).
+
+| Option | Description |
+|---|---|
+| `--strings <range>` | Strings to search, e.g. `"1-4"` or `"3"` (1 = highest). Default: all. Scale charts only show strings 1-6, so a 7-string tuning searches its six highest. |
+| `--frets <range>` | Frets to search, e.g. `"5-8"`. `0` includes the open strings. Default `0-12`; up to fret 24. |
+| `--tuning <notation>` | Same as `fretcharts --tuning`. |
+| `--note-labels <kind>` | `intervals` (the default: `R`, `b3`, `5`, ...), `notes` (`A`, `C`, `D`, ...), or `none`. |
+| `--label <text>` / `--no-label` | The chart's title. Default: the scale's name, e.g. "A minor pentatonic". |
+| `--output <path>` | `.svg` or `.png` writes the chart. `.yaml`, `.yml`, or `.json` writes a [`type: scale`](#type-scale) or [`type: neck`](#type-neck) FretCharts file, which you can edit and render with `fretcharts --file`. Default: SVG to stdout. |
+
 ## Song sheets (`fretcharts-song`)
 
 `fretcharts-song` converts a plain-text song, chords written over lyrics,
@@ -1206,5 +1256,7 @@ seconds.
 | `src/cli.ts` | Command-line entry point. |
 | `src/songsheet.ts` | Song sheets: parses chords-over-lyrics text, transposes chord symbols, and writes LaTeX (`songs` package) or ChordPro. I/O-free. |
 | `src/songCli.ts` | `fretcharts-song` entry point. |
+| `src/scaleFinder.ts` | Scale finder: parses a scale name or note list, spells it, finds its notes within a string/fret box, and writes the result as a `type: scale` or `type: neck` FretCharts file. I/O-free. |
+| `src/scaleCli.ts` | `fretcharts-scale` entry point. |
 | `src/api/` | The web UI's request handlers (`/chart`, `/bulk`, `/neck`, `/document`, `/triads`): validate a form's JSON-shaped request and return SVG plus any warnings/CSV. `song.ts` is the Song tab's text-only converter. |
 | `src/browser/engine.ts` | Browser entry point (bundled to `web/engine.js` by `scripts/build-web.mjs`): calls `src/api` and rasterizes PNGs on a `<canvas>`. |
