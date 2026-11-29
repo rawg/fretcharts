@@ -564,6 +564,83 @@ The CSV's `root` column marks the string carrying each chord's root, which
 works with a `.root` stylesheet rule. `string-labels` shows each note's
 interval (`R`, `b3`, `5`, `b7`, ...).
 
+## Song sheets (`fretcharts-song`)
+
+`fretcharts-song` converts a plain-text song, chords written over lyrics,
+into LaTeX for the [`songs`](https://songs.sourceforge.net/) package or into
+[ChordPro](https://www.chordpro.org/). It can also list the chords a song
+uses.
+
+```text
+# Will the Circle Be Unbroken?
+[Verse 1]
+G                           G7
+There are loved ones in the glory,
+C                          G
+Whose dear forms you often miss;
+
+[Chorus]
+G                  G7
+Will the circle be unbroken
+C                 G
+By and by, by and by?
+```
+
+```bash
+fretcharts-song circle.txt --artist "Ada R. Habershon and Charles H. Gabriel" --capo 2 --output circle.tex
+fretcharts-song circle.txt --format chordpro --transpose 2
+fretcharts-song circle.txt --format chords        # G G7 C
+cat circle.txt | fretcharts-song --meter 3/4      # reads stdin with no file, or "-"
+```
+
+```latex
+\beginsong{Will the Circle Be Unbroken?}[by={Ada R. Habershon and Charles H. Gabriel}]
+\capo{2}
+\beginverse
+\[G]There are loved ones in the \[G7]glory,
+\[C]Whose dear forms you often \[G]miss;
+\endverse
+\beginchorus
+\[G]Will the circle be \[G7]unbroken
+\[C]By and by, by and \[G]by?
+\endchorus
+\endsong
+```
+
+How the text is read:
+
+- `# Title` sets the title. The first one wins, and `--title` overrides it.
+- `[Label]` on a line of its own starts a section. Labels starting with
+  "Chorus" or "Refrain" make a chorus and "Bridge" makes a bridge. Anything
+  else ("Verse 2", "Intro") makes a verse. A chorus header with nothing under
+  it means "chorus again". ChordPro writes it as `{chorus}`, and LaTeX
+  repeats the previous chorus.
+- A line where every word is a chord symbol is a chord line. Its chords go
+  into the next line at the columns they sit over. A chord line with no
+  lyrics under it, such as an intro or an instrumental, is kept as a line of
+  chords. Chord symbols can have a quality, extensions, alterations, and a
+  slash bass (`F#m7b5`, `D7sus4`, `C6/9`, `Am/G`), and `N.C.` means no chord.
+- A blank line ends a section, so verses separated by blank lines stay
+  separate even without headers. Text before the first header is a verse.
+- Tabs count as 8-column stops when lining chords up.
+
+The `songs` package has no bridge environment, so LaTeX writes bridges as
+verses and leaves section labels out. Lyrics, the title, and the artist are
+escaped (`&` → `\&`). Chord names are not: the package typesets `#` inside
+`\[...]` as a sharp. ChordPro keeps each header's label, as in
+`{start_of_verse: Verse 2}`.
+
+| Option | Description |
+|---|---|
+| `--format <format>` | `latex` (default), `chordpro`, or `chords`: the song's distinct chords on one line, in order of first appearance. |
+| `--title <title>` | Song title. Overrides a `# Title` line. |
+| `--artist <artist>` | Artist or composer. |
+| `--capo <fret>` | Capo fret, 0-24. `0` writes no capo. |
+| `--meter <meter>` | Time signature, e.g. `3/4`. LaTeX `\meter`, ChordPro `{time}`. |
+| `--transpose <n>` | Move every chord, including slash basses, by `n` half steps. |
+| `--accidentals <sharp\|flat>` | Spelling for transposed chords. By default it's guessed from the song's new key, based on its first chord: flats for F, Bb, Eb, Ab, and Db major and their relative minors, sharps otherwise. |
+| `--output <path>` | Write to a file instead of stdout. |
+
 ## Transposing
 
 `--transpose <n>` shifts every sounding note by `n` frets/half-steps
@@ -1049,5 +1126,7 @@ seconds.
 | `src/document.ts` | Parses and builds `--file`'s single-file FretCharts format (YAML/JSON) -- a thin translation/dispatch layer over `chart.ts`/`bulk.ts`, no rendering logic duplicated. |
 | `src/outputWriter.ts` | Shared stdout/`.svg`/`.png` output handling, plus writing a FretCharts file instead when `--output` ends in `.yaml`/`.yml`/`.json` (see [Writing a FretCharts file](#writing-a-fretcharts-file)). |
 | `src/cli.ts` | Command-line entry point. |
+| `src/songsheet.ts` | Song sheets: parses chords-over-lyrics text, transposes chord symbols, and writes LaTeX (`songs` package) or ChordPro. I/O-free. |
+| `src/songCli.ts` | `fretcharts-song` entry point. |
 | `src/api/` | The web UI's request handlers (`/chart`, `/bulk`, `/neck`, `/document`, `/triads`): validate a form's JSON-shaped request and return SVG plus any warnings/CSV. |
 | `src/browser/engine.ts` | Browser entry point (bundled to `web/engine.js` by `scripts/build-web.mjs`): calls `src/api` and rasterizes PNGs on a `<canvas>`. |

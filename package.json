@@ -1,7 +1,7 @@
 {
   "name": "fretcharts",
   "version": "0.3.1",
-  "description": "Renders guitar chord charts to SVG or PNG from compact tablature notation.",
+  "description": "Renders guitar chord charts to SVG or PNG from compact tablature notation, and converts chords-over-lyrics song sheets to LaTeX or ChordPro.",
   "keywords": [
     "guitar",
     "chord",
@@ -9,7 +9,9 @@
     "tablature",
     "svg",
     "png",
-    "cli"
+    "cli",
+    "chordpro",
+    "latex"
   ],
   "author": "Jeremy Fisher",
   "license": "MIT",
@@ -23,7 +25,8 @@
   },
   "bin": {
     "fretcharts": "dist/cli.js",
-    "fretcharts-triads": "dist/triadsCli.js"
+    "fretcharts-triads": "dist/triadsCli.js",
+    "fretcharts-song": "dist/songCli.js"
   },
   "main": "dist/chart.js",
   "types": "dist/chart.d.ts",
@@ -34,7 +37,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "build": "tsc && chmod +x dist/cli.js dist/triadsCli.js",
+    "build": "tsc && chmod +x dist/cli.js dist/triadsCli.js dist/songCli.js",
     "prepare": "npm run build",
     "build:web": "node scripts/build-web.mjs --minify",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.browser.json",

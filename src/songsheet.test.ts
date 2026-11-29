@@ -1,0 +1,268 @@
+import { describe, it, expect } from "vitest";
+import {
+  SongSheetError,
+  convertSong,
+  escapeLatex,
+  isChordSymbol,
+  parseCapo,
+  parseMeter,
+  parseSongText,
+  preferredAccidental,
+  songChords,
+  songToChordPro,
+  songToLatex,
+  transposeChordSymbol,
+  transposeSong,
+  withMeta,
+} from "./songsheet";
+
+describe("isChordSymbol", () => {
+  it.each([
+    "G", "Am", "F#", "Bb", "C#m7", "Ebmaj7", "Bm7b5", "Bø7", "Cdim7", "C°7", "Gaug", "G+",
+    "Asus2", "Dsus4", "Dsus", "D7sus4", "Cadd9", "C5", "C6/9", "G9", "A11", "C13", "C7b9",
+    "C7#9", "AmMaj7", "Am(maj7)", "C7(b9)", "Am/G", "F#m7/C#", "D/F#", "N.C.", "NC",
+  ])("accepts %s", (symbol) => {
+    expect(isChordSymbol(symbol)).toBe(true);
+  });
+
+  it.each(["I", "a", "Bob", "Go", "Add", "Hm", "Gs", "Am/", "C/H", "the", "Gmm", "C7b"])("rejects %s", (word) => {
+    expect(isChordSymbol(word)).toBe(false);
+  });
+});
+
+describe("parseSongText", () => {
+  it("lines chords up with the lyrics under them", () => {
+    const song = parseSongText("G       C\nHello there friend");
+    expect(song.sections).toEqual([
+      { kind: "verse", lines: [{ lyrics: "Hello there friend", chords: [{ chord: "G", column: 0 }, { chord: "C", column: 8 }] }] },
+    ]);
+  });
+
+  it("gives a repeated chord its own column", () => {
+    const [line] = parseSongText("G   C   G\nabcdefghijkl").sections[0].lines;
+    expect(line.chords.map((c) => c.column)).toEqual([0, 4, 8]);
+  });
+
+  it("keeps chord-only lines: intros, back-to-back chord lines, and a last line", () => {
+    const song = parseSongText("G C\nD   G\nwords here\nA E");
+    expect(song.sections[0].lines).toEqual([
+      { lyrics: "", chords: [{ chord: "G", column: 0 }, { chord: "C", column: 2 }] },
+      { lyrics: "words here", chords: [{ chord: "D", column: 0 }, { chord: "G", column: 4 }] },
+      { lyrics: "", chords: [{ chord: "A", column: 0 }, { chord: "E", column: 2 }] },
+    ]);
+  });
+
+  it("keeps a chord line followed by a blank line as chord-only", () => {
+    const song = parseSongText("G C\n\nwords");
+    expect(song.sections.map((s) => s.lines.map((l) => l.lyrics))).toEqual([[""], ["words"]]);
+  });
+
+  it("reads headers as sections, by kind", () => {
+    const song = parseSongText("[Verse 1]\na\n[Chorus]\nb\n[Refrain]\nc\n[Bridge]\nd\n[Intro]\ne");
+    expect(song.sections.map((s) => [s.kind, s.label])).toEqual([
+      ["verse", "Verse 1"],
+      ["chorus", "Chorus"],
+      ["chorus", "Refrain"],
+      ["bridge", "Bridge"],
+      ["verse", "Intro"],
+    ]);
+  });
+
+  it("puts content before any header in an unlabeled verse", () => {
+    const song = parseSongText("first\n[Chorus]\nsecond");
+    expect(song.sections[0]).toEqual({ kind: "verse", lines: [{ lyrics: "first", chords: [] }] });
+  });
+
+  it("splits sections at blank lines, but not right after a header", () => {
+    const song = parseSongText("[Chorus]\n\na\nb\n\nc");
+    expect(song.sections.map((s) => [s.kind, s.lines.length])).toEqual([
+      ["chorus", 2],
+      ["verse", 1],
+    ]);
+  });
+
+  it("keeps an empty chorus as a repeat marker and drops other empty sections", () => {
+    const song = parseSongText("[Chorus]\na\n[Verse 2]\n[Chorus]");
+    expect(song.sections.map((s) => [s.kind, s.lines.length])).toEqual([
+      ["chorus", 1],
+      ["chorus", 0],
+    ]);
+  });
+
+  it("takes the first # line as the title", () => {
+    expect(parseSongText("# One\n# Two\nla").title).toBe("One");
+  });
+
+  it("expands tabs before lining chords up", () => {
+    const [line] = parseSongText("\tG\nabcdefghij").sections[0].lines;
+    expect(line.chords).toEqual([{ chord: "G", column: 8 }]);
+  });
+
+  it("treats a line with any non-chord word as lyrics", () => {
+    const [line] = parseSongText("G C and").sections[0].lines;
+    expect(line).toEqual({ lyrics: "G C and", chords: [] });
+  });
+
+  it("handles CRLF line endings", () => {
+    expect(parseSongText("G\r\nla\r\n").sections[0].lines).toEqual([{ lyrics: "la", chords: [{ chord: "G", column: 0 }] }]);
+  });
+});
+
+describe("metadata", () => {
+  it("parses meters and capos", () => {
+    expect(parseMeter("6/8")).toEqual({ beats: 6, unit: 8 });
+    expect(parseMeter(" 3 / 4 ")).toEqual({ beats: 3, unit: 4 });
+    expect(() => parseMeter("4")).toThrow(SongSheetError);
+    expect(() => parseMeter("0/4")).toThrow(SongSheetError);
+    expect(parseCapo("3")).toBe(3);
+    expect(() => parseCapo("25")).toThrow(SongSheetError);
+    expect(() => parseCapo("-1")).toThrow(SongSheetError);
+  });
+
+  it("lets non-empty overrides win over the text's own title", () => {
+    const song = parseSongText("# From text\nla");
+    expect(withMeta(song, { title: "Flag" }).title).toBe("Flag");
+    expect(withMeta(song, { title: "  " }).title).toBe("From text");
+  });
+});
+
+describe("chords and transposing", () => {
+  it("lists distinct chords in order of first appearance", () => {
+    expect(songChords(parseSongText("G C G\n[Chorus]\nD G"))).toEqual(["G", "C", "D"]);
+  });
+
+  it("moves the root and slash bass, keeping the quality", () => {
+    expect(transposeChordSymbol("Am7/G", 2, "sharp")).toBe("Bm7/A");
+    expect(transposeChordSymbol("C6/9", 1, "flat")).toBe("Db6/9");
+    expect(transposeChordSymbol("F#m7b5", -1, "sharp")).toBe("Fm7b5");
+    expect(transposeChordSymbol("N.C.", 3, "sharp")).toBe("N.C.");
+  });
+
+  it("guesses sharps or flats from the new key", () => {
+    const g = parseSongText("G C D");
+    expect(preferredAccidental(g, 3)).toBe("flat"); // Bb
+    expect(preferredAccidental(g, 2)).toBe("sharp"); // A
+    expect(preferredAccidental(parseSongText("Em C"), 5)).toBe("sharp"); // Am -> C major
+    expect(preferredAccidental(parseSongText("Em C"), 3)).toBe("flat"); // Gm -> Bb major
+    expect(preferredAccidental(parseSongText("Emaj7"), 1)).toBe("flat"); // Fmaj7, not a minor chord
+  });
+
+  it("transposes every chord in the song", () => {
+    const song = transposeSong(parseSongText("G   D/F#\nla la la"), 2);
+    expect(song.sections[0].lines[0].chords.map((c) => c.chord)).toEqual(["A", "E/G#"]);
+    expect(transposeSong(song, 12)).toBe(song);
+    expect(() => transposeSong(song, 1.5)).toThrow(SongSheetError);
+  });
+});
+
+describe("songToLatex", () => {
+  it("writes a songs-package song", () => {
+    const song = withMeta(parseSongText("# Title\n[Verse]\nG     C\nHello world\n[Chorus]\nD\nYes"), {
+      artist: "Someone",
+      capo: 2,
+      meter: { beats: 3, unit: 4 },
+    });
+    expect(songToLatex(song)).toBe(
+      [
+        "\\beginsong{Title}[by={Someone}]",
+        "\\meter{3}{4}",
+        "\\capo{2}",
+        "\\beginverse",
+        "\\[G]Hello \\[C]world",
+        "\\endverse",
+        "\\beginchorus",
+        "\\[D]Yes",
+        "\\endchorus",
+        "\\endsong",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("wraps a song with no headers in a verse", () => {
+    expect(songToLatex(parseSongText("la la"))).toBe("\\beginsong{}\n\\beginverse\nla la\n\\endverse\n\\endsong\n");
+  });
+
+  it("escapes lyrics, title, and artist, but not chord names", () => {
+    expect(escapeLatex("50% & $5 #1 a_b {x} ~ ^ \\")).toBe(
+      "50\\% \\& \\$5 \\#1 a\\_b \\{x\\} \\textasciitilde{} \\textasciicircum{} \\textbackslash{}",
+    );
+    const out = songToLatex(withMeta(parseSongText("F#\nR&B"), { title: "A & B", artist: "C_D" }));
+    expect(out).toContain("\\beginsong{A \\& B}[by={C\\_D}]");
+    expect(out).toContain("\\[F#]R\\&B");
+  });
+
+  it("spaces out chords past the end of the lyrics", () => {
+    expect(songToLatex(parseSongText("        G       C\nhome"))).toContain("home \\[G] \\[C]");
+    expect(songToLatex(parseSongText("G   C        D\nhome"))).toContain("\\[G]home \\[C] \\[D]");
+  });
+
+  it("repeats the previous chorus for an empty one, and treats bridges as verses", () => {
+    const out = songToLatex(parseSongText("[Chorus]\nsing\n[Bridge]\nhum\n[Chorus]"));
+    expect(out).toBe(
+      "\\beginsong{}\n\\beginchorus\nsing\n\\endchorus\n\\beginverse\nhum\n\\endverse\n\\beginchorus\nsing\n\\endchorus\n\\endsong\n",
+    );
+    expect(songToLatex(parseSongText("[Chorus]\n[Verse]\nla"))).not.toContain("chorus");
+  });
+});
+
+describe("songToChordPro", () => {
+  it("writes directives, labeled sections, and inline chords", () => {
+    const song = withMeta(parseSongText("# T\n[Verse 1]\nG     C\nHello world\n[Bridge]\nD\nhm\n[Chorus]\nla\n[Chorus]\n[Refrain 2]"), {
+      artist: "A",
+      capo: 3,
+      meter: { beats: 6, unit: 8 },
+    });
+    expect(songToChordPro(song)).toBe(
+      [
+        "{title: T}",
+        "{artist: A}",
+        "{capo: 3}",
+        "{time: 6/8}",
+        "",
+        "{start_of_verse: Verse 1}",
+        "[G]Hello [C]world",
+        "{end_of_verse}",
+        "",
+        "{start_of_bridge: Bridge}",
+        "[D]hm",
+        "{end_of_bridge}",
+        "",
+        "{start_of_chorus: Chorus}",
+        "la",
+        "{end_of_chorus}",
+        "",
+        "{chorus}",
+        "",
+        "{chorus: Refrain 2}",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("starts unlabeled sections without a label and with no leading blank line", () => {
+    expect(songToChordPro(parseSongText("la"))).toBe("{start_of_verse}\nla\n{end_of_verse}\n");
+  });
+
+  it("leaves capo 0 out", () => {
+    expect(songToChordPro(withMeta(parseSongText("la"), { capo: 0 }))).not.toContain("capo");
+  });
+});
+
+describe("convertSong", () => {
+  const text = "# Song\nG     D\nla la la";
+
+  it("defaults to LaTeX", () => {
+    expect(convertSong(text)).toBe(songToLatex(parseSongText(text)));
+  });
+
+  it("formats ChordPro and chord lists, after transposing", () => {
+    expect(convertSong(text, { format: "chordpro", transpose: 2 })).toContain("[A]la la [E]la");
+    expect(convertSong(text, { format: "chords", transpose: 3 })).toBe("Bb F\n");
+    expect(convertSong(text, { format: "chords", transpose: 3, accidental: "sharp" })).toBe("A# F\n");
+  });
+
+  it("rejects an unknown format", () => {
+    expect(() => convertSong(text, { format: "pdf" as never })).toThrow(SongSheetError);
+  });
+});

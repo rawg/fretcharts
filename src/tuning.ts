@@ -89,7 +89,7 @@ export function noteToSemitone(note: string): number {
   return ((semitone % 12) + 12) % 12;
 }
 
-function semitoneToNoteName(semitone: number, accidental: Accidental): string {
+export function semitoneToNoteName(semitone: number, accidental: Accidental): string {
   const table = accidental === "flat" ? FLAT_NAMES : SHARP_NAMES;
   return table[((semitone % 12) + 12) % 12];
 }
