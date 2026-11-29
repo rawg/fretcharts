@@ -22,6 +22,7 @@
 import { compareVersions, isVersion } from '../src/version';
 import { stringCountFor, stringifyPerStringCompact } from '../src/chartFieldResolver';
 import { handleSong } from '../src/api/song';
+import { handleRequest } from '../src/api';
 import { describe, it, expect } from 'vitest';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import * as fs from 'fs';
@@ -86,7 +87,7 @@ function loadApp(url, { lastTab = 'tab-single' } = {}) {
       window.initJsonOrPerStringField(formPrefix + '-' + name);
     });
   });
-  ['single', 'bulk', 'triads', 'scale', 'neck'].forEach(function (formPrefix) {
+  ['single', 'bulk', 'triads', 'scale', 'scalefinder', 'neck'].forEach(function (formPrefix) {
     window.initThemePicker(formPrefix);
   });
   window.initSingleForm();
@@ -95,6 +96,7 @@ function loadApp(url, { lastTab = 'tab-single' } = {}) {
   window.initSongForm();
   window.initMarkerRows('scale');
   window.initScaleForm();
+  window.initScaleFinderForm();
   window.initMarkerRows('neck');
   window.initNeckForm();
   window.initDocumentUpload();
@@ -1162,6 +1164,127 @@ describe('web UI: triads tab', () => {
     expect(window.document.getElementById('bulk-columns').value).toBe('3');
     expect(window.document.getElementById('bulk-stylesheet').value).toBe('.root { fill: red; }');
     expect(window.document.getElementById('bulk-document-preview').textContent).toContain('xxx787');
+  });
+});
+
+describe('web UI: scale finder tab', () => {
+  // The real handlers, so the Send button's round trip into the Scale and
+  // Neck tabs is checked against what /scale-finder actually returns.
+  function useRealEngine(window) {
+    const routes = [];
+    window.ChordChartsEngine.render = function (route, body) {
+      routes.push({ route: route, body: body });
+      const result = handleRequest(route, body);
+      return Promise.resolve(result.ok ? { ok: true, data: Object.assign({ format: 'svg' }, result.data) } : result);
+    };
+    return routes;
+  }
+
+  function find(window, fields) {
+    Object.keys(fields).forEach(function (id) {
+      window.document.getElementById('scalefinder-' + id).value = fields[id];
+    });
+    window.document.getElementById('form-scalefinder').dispatchEvent(new window.Event('submit', { cancelable: true }));
+  }
+
+  function rowsOf(window, prefix) {
+    return Array.from(window.document.querySelectorAll('#' + prefix + '-marker-rows .marker-row')).map(function (row) {
+      return [
+        row.querySelector('.marker-string').value,
+        row.querySelector('.marker-fret').value,
+        row.querySelector('.marker-label').value,
+        row.querySelector('.marker-class').value,
+      ].join(':');
+    });
+  }
+
+  it('sits right after Scale and activates its panel', () => {
+    const window = loadApp();
+    const tabs = Array.from(window.document.querySelectorAll('.mode-btn')).map((b) => b.id);
+    expect(tabs.indexOf('tab-scalefinder')).toBe(tabs.indexOf('tab-scale') + 1);
+    window.document.getElementById('tab-scalefinder').click();
+    expect(isActive(window, 'panel-scalefinder')).toBe(true);
+  });
+
+  it('asks for a scale before searching', () => {
+    const window = loadApp();
+    const routes = useRealEngine(window);
+    find(window, { scale: '  ' });
+    expect(window.document.getElementById('scalefinder-error').textContent).toContain('Enter a scale');
+    expect(routes).toHaveLength(0);
+  });
+
+  it('posts only the filled-in fields and draws the result', async () => {
+    const window = loadApp();
+    const routes = useRealEngine(window);
+    find(window, { scale: 'A minor pentatonic', frets: '5-8', strings: '1-2' });
+    await waitFor(function () {
+      return !window.document.getElementById('scalefinder-send').disabled;
+    });
+    expect(routes[0]).toEqual({
+      route: '/scale-finder',
+      body: { scale: 'A minor pentatonic', noteLabels: 'intervals', strings: '1-2', frets: '5-8', format: 'svg' },
+    });
+    expect(window.document.getElementById('scalefinder-result').innerHTML).toContain('<svg');
+    expect(window.document.getElementById('scalefinder-send').textContent).toBe('Send to Scale');
+  });
+
+  it('shows errors and keeps Send disabled', async () => {
+    const window = loadApp();
+    useRealEngine(window);
+    find(window, { scale: 'A klezmer' });
+    const errorEl = window.document.getElementById('scalefinder-error');
+    await waitFor(function () {
+      return !errorEl.classList.contains('hidden');
+    });
+    expect(errorEl.textContent).toContain('unknown scale "klezmer"');
+    expect(window.document.getElementById('scalefinder-send').disabled).toBe(true);
+    expect(window.document.getElementById('scalefinder-send-panel').classList.contains('hidden')).toBe(true);
+  });
+
+  it('sends a scale chart to the Scale tab and renders it there', async () => {
+    const window = loadApp();
+    const routes = useRealEngine(window);
+    window.document.getElementById('scalefinder-stylesheet').value = '.root { fill: red; }';
+    find(window, { scale: 'A minor pentatonic', frets: '5-8', strings: '1-2', label: 'Box 1' });
+    await waitFor(function () {
+      return !window.document.getElementById('scalefinder-send').disabled;
+    });
+    window.document.getElementById('scalefinder-send').click();
+
+    expect(isActive(window, 'panel-scale')).toBe(true);
+    expect(window.document.getElementById('scale-label').value).toBe('Box 1');
+    expect(window.document.getElementById('scale-stylesheet').value).toBe('.root { fill: red; }');
+    expect(rowsOf(window, 'scale')).toEqual(['2:5:5:', '2:8:b7:', '1:5:R:root', '1:8:b3:']);
+    expect(window.document.getElementById('scale-document-preview').textContent).toContain('type: scale');
+    await waitFor(function () {
+      return window.document.getElementById('scale-result').innerHTML.indexOf('<svg') >= 0;
+    });
+    expect(routes[routes.length - 1].route).toBe('/chart');
+  });
+
+  it('sends a wider search to the Neck tab with its frets and tuning', async () => {
+    const window = loadApp();
+    const routes = useRealEngine(window);
+    window.document.querySelector('#form-scalefinder input[name="format"][value="png"]').checked = true;
+    find(window, { scale: 'D major', strings: '6', frets: '0-7', tuning: 'DADGBE', noteLabels: 'notes' });
+    const sendBtn = window.document.getElementById('scalefinder-send');
+    await waitFor(function () {
+      return !sendBtn.disabled;
+    });
+    expect(sendBtn.textContent).toBe('Send to Neck');
+    sendBtn.click();
+
+    expect(isActive(window, 'panel-neck')).toBe(true);
+    expect(window.document.getElementById('neck-label').value).toBe('D major');
+    expect(window.document.getElementById('neck-tuning').value).toBe('DADGBE');
+    expect(window.document.getElementById('neck-firstFret').value).toBe('0');
+    expect(window.document.getElementById('neck-lastFret').value).toBe('7');
+    expect(rowsOf(window, 'neck')).toEqual(['6:0:D:root', '6:2:E:', '6:4:F#:', '6:5:G:', '6:7:A:']);
+    expect(window.document.querySelector('#form-neck input[name="format"][value="png"]').checked).toBe(true);
+    await waitFor(function () {
+      return routes[routes.length - 1].route === '/neck';
+    });
   });
 });
 

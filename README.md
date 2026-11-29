@@ -1089,7 +1089,7 @@ const neck = buildNeckDiagram(
 everything in the browser — there's no backend. `src/browser/engine.ts`
 (bundled into `web/engine.js` by `npm run build:web`) runs the same
 TypeScript the CLI uses, through the request handlers in `src/api/`
-(`/chart`, `/bulk`, `/triads`, `/neck`, `/document`), and rasterizes PNGs
+(`/chart`, `/bulk`, `/triads`, `/scale-finder`, `/neck`, `/document`), and rasterizes PNGs
 on a `<canvas>` instead of with `sharp`. Each tab has a "Stylesheet" field and, next to
 it, an "SVG defs" field (see [Gradients](#gradients---svg-defs) above) for
 raw `<defs>` markup, plus a "Transpose" field (see [Transposing](#transposing)
@@ -1119,7 +1119,7 @@ marker below the nut leaves notes unbaked with an alert, rather than
 attempting it.
 
 The tabs are grouped as **Start** | **Chord**, **Chord sheet** (bulk CSV),
-**Triads**, **Scale**, **Neck**, **Song** | **File** (a raw FretCharts file). The page
+**Triads**, **Scale**, **Scale finder**, **Neck**, **Song** | **File** (a raw FretCharts file). The page
 reopens whichever tab was used last (remembered in `localStorage`), or Start
 on a first visit; a `#doc=` link opens its own tab instead.
 
@@ -1137,6 +1137,13 @@ and shows the generated CSV below it. **Download CSV** (shown with the result) s
 **Send to Chord sheet** copies the CSV and the grid/styling options into
 the Chord sheet tab, where its FretCharts File and Copy link buttons and
 per-chart defaults apply as usual.
+
+The Scale finder tab is the web version of [`fretcharts-scale`](#finding-scales-fretcharts-scale).
+It takes the same scale description, strings, frets, tuning, and note
+labels, and draws a scale chart or a neck diagram. **Send to Scale** (or
+**Send to Neck**, for a neck diagram) loads the notes, title, tuning, fret
+range, and styling into that tab and renders it there. From that tab you can
+edit the notes, add brackets, and use FretCharts File or Copy link.
 
 The Song tab is the web version of [`fretcharts-song`](#song-sheets-fretcharts-song).
 It has the same title, artist, capo, meter, transpose, and accidentals
@@ -1258,5 +1265,5 @@ seconds.
 | `src/songCli.ts` | `fretcharts-song` entry point. |
 | `src/scaleFinder.ts` | Scale finder: parses a scale name or note list, spells it, finds its notes within a string/fret box, and writes the result as a `type: scale` or `type: neck` FretCharts file. I/O-free. |
 | `src/scaleCli.ts` | `fretcharts-scale` entry point. |
-| `src/api/` | The web UI's request handlers (`/chart`, `/bulk`, `/neck`, `/document`, `/triads`): validate a form's JSON-shaped request and return SVG plus any warnings/CSV. `song.ts` is the Song tab's text-only converter. |
+| `src/api/` | The web UI's request handlers (`/chart`, `/bulk`, `/neck`, `/document`, `/triads`, `/scale-finder`): validate a form's JSON-shaped request and return SVG plus any warnings/CSV, or the Scale finder's chart fields. `song.ts` is the Song tab's text-only converter. |
 | `src/browser/engine.ts` | Browser entry point (bundled to `web/engine.js` by `scripts/build-web.mjs`): calls `src/api` and rasterizes PNGs on a `<canvas>`. |
