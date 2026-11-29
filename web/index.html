@@ -829,7 +829,7 @@
   <section id="panel-song" class="mode-panel" role="tabpanel" aria-labelledby="tab-song">
     <div class="panel-layout">
     <div class="panel-input">
-    <p class="panel-intro song-intro">Paste a song with its chords written over the lyrics. It becomes LaTeX for the <a href="https://songs.sourceforge.net/">songs</a> package, or <a href="https://www.chordpro.org/">ChordPro</a>, as you type.</p>
+    <p class="panel-intro song-intro">Paste a song with its chords written over the lyrics. It becomes LaTeX for the <a href="https://songs.sourceforge.net/">songs</a> package, or <a href="https://www.chordpro.org/">ChordPro</a>, as you type, with a preview you can print or save as a PDF.</p>
     <form id="form-song">
       <fieldset>
         <legend>Song</legend>
@@ -902,9 +902,11 @@
         <button type="button" id="song-copy" class="btn-secondary" disabled>Copy</button>
         <button type="button" id="song-save" class="btn-secondary" disabled>Download .tex</button>
         <button type="button" id="song-to-triads" class="btn-secondary" disabled>Find triads</button>
+        <button type="button" id="song-print" class="btn-secondary" disabled>Print / Save as PDF</button>
       </div>
       <p id="song-copy-status" class="hint hidden"></p>
       <p id="song-chords" class="hint hidden"></p>
+      <article id="song-sheet" class="song-sheet hidden" aria-label="Song sheet preview"></article>
       <pre id="song-output" class="document-preview-text song-output" aria-live="polite"></pre>
     </div>
     </div>

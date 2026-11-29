@@ -1098,6 +1098,10 @@ fills the tab back in. The song's chords are listed
 above the output. **Find triads** sends them to the Triads tab. Slash chords
 are reduced to their upper chord (`Am/G` → `Am`). Chords a triad can't play,
 like `D9`, `D7sus4`, and `N.C.`, are left out and listed in a note there.
+Above the LaTeX or ChordPro text is a formatted preview of the song: chords
+over the lyrics in a regular font, section labels, and a "Chorus" marker
+for a repeated chorus. **Print / Save as PDF** prints just that preview, so
+the browser's print dialog can save it as a PDF without installing TeX.
 It isn't one of the `src/api` render routes, since there's no SVG:
 `src/api/song.ts` returns the text, and the engine exposes it as
 `convertSong`.

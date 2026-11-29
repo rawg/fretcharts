@@ -4,11 +4,13 @@ import {
   convertSong,
   escapeLatex,
   isChordSymbol,
+  lineSegments,
   parseCapo,
   parseMeter,
   parseSongText,
   preferredAccidental,
   songChords,
+  songSheet,
   songToChordPro,
   songToLatex,
   transposeChordSymbol,
@@ -273,6 +275,51 @@ describe("triadChords", () => {
     expect(triadChords(["G", "Am/G", "Am", "D9", "Bm7b5", "N.C.", "C/E"])).toEqual({
       chords: ["G", "Am", "Bm7b5", "C"],
       skipped: ["D9", "N.C."],
+    });
+  });
+});
+
+describe("lineSegments", () => {
+  it("splits lyrics at chord columns, keeping text before the first chord", () => {
+    const [line] = parseSongText("    G     C\nHey there you all").sections[0].lines;
+    expect(lineSegments(line)).toEqual([
+      { text: "Hey " },
+      { chord: "G", text: "there " },
+      { chord: "C", text: "you all" },
+    ]);
+  });
+
+  it("gives chords past the end, and on chord-only lines, empty text", () => {
+    const [short, only] = parseSongText("G      C\nla\nD A").sections[0].lines;
+    expect(lineSegments(short)).toEqual([{ chord: "G", text: "la" }, { chord: "C", text: "" }]);
+    expect(lineSegments(only)).toEqual([{ chord: "D", text: "" }, { chord: "A", text: "" }]);
+    expect(lineSegments({ lyrics: "just words", chords: [] })).toEqual([{ text: "just words" }]);
+  });
+});
+
+describe("songSheet", () => {
+  it("carries metadata and marks repeated choruses, dropping one with nothing to repeat", () => {
+    const song = withMeta(parseSongText("# T\n[Chorus]\n[Verse]\nG\nla\n[Chorus]\nC\nhey\n[Chorus]"), {
+      artist: "A",
+      capo: 2,
+      meter: { beats: 3, unit: 4 },
+    });
+    expect(songSheet(song)).toEqual({
+      title: "T",
+      artist: "A",
+      capo: 2,
+      meter: "3/4",
+      sections: [
+        { kind: "verse", label: "Verse", repeat: false, lines: [[{ chord: "G", text: "la" }]] },
+        { kind: "chorus", label: "Chorus", repeat: false, lines: [[{ chord: "C", text: "hey" }]] },
+        { kind: "chorus", label: "Chorus", repeat: true, lines: [] },
+      ],
+    });
+  });
+
+  it("leaves out capo 0 and missing metadata", () => {
+    expect(songSheet(withMeta(parseSongText("la"), { capo: 0 }))).toEqual({
+      sections: [{ kind: "verse", repeat: false, lines: [[{ text: "la" }]] }],
     });
   });
 });
