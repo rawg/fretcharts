@@ -464,6 +464,82 @@ export function songToChordPro(song: Song): string {
   return out.join("\n") + "\n";
 }
 
+// ---------------------------------------------------------------------------
+// Sheet: the song laid out for display (the web UI's preview and print)
+// ---------------------------------------------------------------------------
+
+/**
+ * A run of lyrics and the chord over its start. A display lines chords up
+ * by stacking the chord over its text, so it works in any font -- unlike
+ * the source text, whose columns only line up in a monospace one.
+ */
+export interface SheetSegment {
+  chord?: string;
+  text: string;
+}
+
+export interface SheetSection {
+  kind: SectionKind;
+  label?: string;
+  /**
+   * True for an empty chorus: a display shows just a "Chorus" marker,
+   * the way a printed sheet does, instead of the chorus again.
+   */
+  repeat: boolean;
+  lines: SheetSegment[][];
+}
+
+export interface SongSheet {
+  title?: string;
+  artist?: string;
+  capo?: number;
+  /** As written, e.g. "3/4". */
+  meter?: string;
+  sections: SheetSection[];
+}
+
+/**
+ * Splits a line's lyrics at its chords' columns. Text before the first
+ * chord is a chordless segment; chords past the end of the lyrics get
+ * empty text, as does every chord on a chord-only line.
+ */
+export function lineSegments(line: SongLine): SheetSegment[] {
+  const segments: SheetSegment[] = [];
+  const firstColumn = line.chords.length > 0 ? line.chords[0].column : line.lyrics.length;
+  if (firstColumn > 0 && line.lyrics.slice(0, firstColumn) !== "") {
+    segments.push({ text: line.lyrics.slice(0, firstColumn) });
+  }
+  line.chords.forEach(({ chord, column }, i) => {
+    const end = i + 1 < line.chords.length ? line.chords[i + 1].column : undefined;
+    segments.push({ chord, text: line.lyrics.slice(column, end) });
+  });
+  return segments;
+}
+
+/** The song as a {@link SongSheet}. Empty choruses with nothing to repeat are dropped. */
+export function songSheet(song: Song): SongSheet {
+  const sections: SheetSection[] = [];
+  let sawChorus = false;
+  for (const section of song.sections) {
+    const repeat = section.lines.length === 0;
+    if (repeat && !sawChorus) continue;
+    if (section.kind === "chorus" && !repeat) sawChorus = true;
+    sections.push({
+      kind: section.kind,
+      ...(section.label !== undefined ? { label: section.label } : {}),
+      repeat,
+      lines: section.lines.map(lineSegments),
+    });
+  }
+  return {
+    ...(song.title ? { title: song.title } : {}),
+    ...(song.artist ? { artist: song.artist } : {}),
+    ...(song.capo ? { capo: song.capo } : {}),
+    ...(song.meter ? { meter: formatMeter(song.meter) } : {}),
+    sections,
+  };
+}
+
 export interface ConvertSongOptions extends SongMeta {
   format?: SongFormat;
   transpose?: number;

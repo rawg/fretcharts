@@ -1466,6 +1466,100 @@ describe('web UI: song tab', () => {
     expect(window.document.getElementById('song-copy').disabled).toBe(true);
     expect(window.document.getElementById('song-save').disabled).toBe(true);
     expect(window.document.getElementById('song-to-triads').disabled).toBe(true);
+    expect(window.document.getElementById('song-print').disabled).toBe(true);
+    expect(window.document.getElementById('song-sheet').classList.contains('hidden')).toBe(true);
+    expect(window.document.getElementById('song-view-bar').classList.contains('hidden')).toBe(true);
+  });
+
+  it('previews the song as a sheet, chords over the words they start on', () => {
+    const window = loadApp();
+    setField(window, 'song-capo', '2');
+    setField(window, 'song-meter', '3/4');
+    typeSong(window, SONG + '[Chorus]\nla la\n[Verse 2]\nC D\nG\nhum\n[Chorus]\n');
+    const sheet = window.document.getElementById('song-sheet');
+    expect(sheet.classList.contains('hidden')).toBe(false);
+    expect(sheet.querySelector('.song-sheet-title').textContent).toBe('Circle Song');
+    expect(sheet.querySelector('.song-sheet-meta').textContent).toBe('Capo 2 \u00b7 3/4');
+
+    const segments = Array.from(sheet.querySelector('.song-sheet-line').querySelectorAll('.song-sheet-segment')).map(
+      (seg) => [seg.querySelector('.song-sheet-chord').textContent, seg.querySelector('.song-sheet-lyrics').textContent],
+    );
+    expect(segments).toEqual([
+      ['G', 'Hello '],
+      ['Am/G', 'world '],
+      ['D9', 'there'],
+    ]);
+
+    const sections = Array.from(sheet.querySelectorAll('.song-sheet-section'));
+    expect(sections.map((s) => s.querySelector('.song-sheet-label').textContent)).toEqual([
+      'Verse',
+      'Chorus',
+      'Verse 2',
+      'Chorus',
+    ]);
+    // A chord-only line has no lyrics row; a repeated chorus is just its label.
+    expect(sections[2].querySelectorAll('.song-sheet-line')[0].querySelector('.song-sheet-lyrics')).toBeNull();
+    expect(sections[3].classList.contains('song-sheet-repeat')).toBe(true);
+    expect(sections[3].querySelector('.song-sheet-line')).toBeNull();
+  });
+
+  it('splits lyrics into words so a long line can wrap', () => {
+    const window = loadApp();
+    typeSong(window, 'G\nthere are loved ones\nno chords here');
+    const lines = window.document.querySelectorAll('#song-sheet .song-sheet-line');
+    expect(Array.from(lines[0].querySelectorAll('.song-sheet-lyrics')).map((l) => l.textContent)).toEqual([
+      'there ',
+      'are ',
+      'loved ',
+      'ones',
+    ]);
+    expect(lines[0].querySelectorAll('.song-sheet-chord')[1].textContent).toBe('');
+    expect(lines[1].textContent).toBe('no chords here');
+  });
+
+  it('keeps a word whole when a chord lands inside it', () => {
+    const window = loadApp();
+    typeSong(window, 'G  C\nglory be');
+    const words = Array.from(window.document.querySelectorAll('#song-sheet .song-sheet-word')).map((w) =>
+      Array.from(w.querySelectorAll('.song-sheet-lyrics')).map((l) => l.textContent),
+    );
+    expect(words).toEqual([['glo', 'ry '], ['be']]);
+  });
+
+  it('shows the sheet or the source, one at a time', () => {
+    const window = loadApp();
+    typeSong(window, SONG);
+    const sheet = window.document.getElementById('song-sheet');
+    const output = window.document.getElementById('song-output');
+    const viewOff = (el) => el.classList.contains('song-view-off');
+    expect(window.document.getElementById('song-view-bar').classList.contains('hidden')).toBe(false);
+    expect([viewOff(sheet), viewOff(output)]).toEqual([false, true]);
+
+    const source = window.document.querySelector('input[name="songView"][value="source"]');
+    source.checked = true;
+    source.dispatchEvent(new window.Event('change', { bubbles: true }));
+    expect([viewOff(sheet), viewOff(output)]).toEqual([true, false]);
+    expect(window.document.getElementById('song-source-label').textContent).toBe('LaTeX');
+
+    // Still the source after switching formats, now labeled ChordPro.
+    const chordpro = window.document.querySelector('#form-song input[name="songFormat"][value="chordpro"]');
+    chordpro.checked = true;
+    chordpro.dispatchEvent(new window.Event('change', { bubbles: true }));
+    expect([viewOff(sheet), viewOff(output)]).toEqual([true, false]);
+    expect(window.document.getElementById('song-source-label').textContent).toBe('ChordPro');
+  });
+
+  it('prints the sheet from its own button', () => {
+    const window = loadApp();
+    let printed = 0;
+    window.print = function () {
+      printed++;
+    };
+    typeSong(window, SONG);
+    const printBtn = window.document.getElementById('song-print');
+    expect(printBtn.disabled).toBe(false);
+    printBtn.click();
+    expect(printed).toBe(1);
   });
 
   it('converts to LaTeX as you type, using the metadata fields', () => {
@@ -1500,6 +1594,8 @@ describe('web UI: song tab', () => {
     expect(errorEl.textContent).toContain('invalid meter');
     expect(window.document.getElementById('song-output').textContent).toBe('');
     expect(window.document.getElementById('song-copy').disabled).toBe(true);
+    expect(window.document.getElementById('song-print').disabled).toBe(true);
+    expect(window.document.getElementById('song-sheet').classList.contains('hidden')).toBe(true);
 
     setField(window, 'song-meter', '6/8');
     expect(errorEl.classList.contains('hidden')).toBe(true);

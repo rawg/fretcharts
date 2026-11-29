@@ -1200,3 +1200,148 @@ button[type="submit"]:disabled {
   white-space: nowrap;
   border: 0;
 }
+
+/* The formatted preview: a chord stacked over the lyrics under it, so it
+   lines up in a proportional font and wraps between words (see
+   renderSongSheet in app.js). */
+.song-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-3);
+  margin-bottom: var(--spacing-3);
+}
+
+.song-view-bar .hint {
+  margin: 0;
+}
+
+.song-view-off {
+  display: none;
+}
+
+.song-sheet {
+  margin-bottom: var(--spacing-4);
+  padding: var(--spacing-4) var(--spacing-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.song-sheet-title {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.song-sheet-artist,
+.song-sheet-meta {
+  margin: var(--spacing-1) 0 0;
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.song-sheet-section {
+  margin-top: var(--spacing-4);
+  break-inside: avoid;
+}
+
+/* Choruses set off with a rule down the left, as the songs package does. */
+.song-sheet-chorus {
+  padding-left: var(--spacing-3);
+  border-left: 2px solid var(--color-border);
+}
+
+.song-sheet-repeat {
+  border-left: none;
+  padding-left: 0;
+}
+
+.song-sheet-label {
+  margin: 0 0 var(--spacing-1);
+  color: var(--color-text-muted);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.song-sheet-repeat .song-sheet-label {
+  font-style: italic;
+}
+
+.song-sheet-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin-bottom: 0.15em;
+}
+
+.song-sheet-word {
+  display: inline-flex;
+  align-items: flex-end;
+}
+
+.song-sheet-segment {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.song-sheet-chord {
+  min-height: 1.3em;
+  padding-right: 0.4em;
+  line-height: 1.3;
+  color: var(--color-primary);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+.song-sheet-chord:empty {
+  padding-right: 0;
+}
+
+.song-sheet-lyrics {
+  white-space: pre;
+}
+
+@media print {
+  /* Only the formatted sheet prints from the Song tab. */
+  .song-intro,
+  #panel-song .result-actions,
+  #song-copy-status,
+  #song-view-bar,
+  #song-output {
+    display: none !important;
+  }
+
+  /* Prints even while the source is the one on screen. */
+  #song-sheet.song-view-off {
+    display: block;
+  }
+
+  .song-sheet {
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    color: #000000;
+    font-size: 12pt;
+  }
+
+  .song-sheet-title {
+    font-size: 18pt;
+  }
+
+  .song-sheet-chord {
+    color: #000000;
+  }
+
+  .song-sheet-chorus {
+    border-left-color: #000000;
+  }
+}

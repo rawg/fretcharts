@@ -1,6 +1,7 @@
 /**
  * /song -- converts a chords-over-lyrics song sheet (see src/songsheet.ts)
- * to LaTeX or ChordPro for the web UI's Song tab. Unlike the other
+ * to LaTeX or ChordPro for the web UI's Song tab. It also returns the song laid out
+ * as a sheet (see songSheet) for the tab's printable preview. Unlike the other
  * handlers there's no SVG, so it has its own result type and isn't routed
  * through ./index's `handleRequest` (whose RenderOutput always carries
  * one); src/browser/engine.ts exposes it directly.
@@ -16,7 +17,9 @@ import {
   parseCapo,
   parseMeter,
   parseSongText,
+  SongSheet,
   songChords,
+  songSheet,
   songToChordPro,
   songToLatex,
   transposeSong,
@@ -49,6 +52,8 @@ export interface SongOutput {
   /** `chords` split for the Triads tab (see triadChords). */
   triadChords: string[];
   skippedTriadChords: string[];
+  /** The song laid out for the Song tab's preview (see songSheet). */
+  sheet: SongSheet;
 }
 
 export type SongResult = { ok: true; data: SongOutput } | { ok: false; error: string };
@@ -101,6 +106,7 @@ export function handleSong(body: unknown): SongResult {
         chords,
         triadChords: triads.chords,
         skippedTriadChords: triads.skipped,
+        sheet: songSheet(song),
       },
     };
   } catch (err) {

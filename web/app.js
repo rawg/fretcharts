@@ -883,7 +883,8 @@ function initTriadsForm() {
 // ---------------------------------------------------------------------------
 // Song mode
 //
-// Chords-over-lyrics text in, LaTeX (songs package) or ChordPro out,
+// Chords-over-lyrics text in, LaTeX (songs package) or ChordPro out, plus
+// a formatted preview that prints (or saves as a PDF) on its own,
 // converted on every edit -- the engine's convertSong is synchronous and
 // cheap, and there's no SVG to render. "Find triads" hands the song's
 // chords to the Triads tab, the way Triads hands its CSV to Chord sheet.
@@ -955,11 +956,110 @@ function songFileName(data) {
   return (slug || 'song') + SONG_FILE_EXTENSIONS[data.format];
 }
 
+// Fills a container with a SongSheet (src/songsheet.ts): title, credits,
+// then each section's lines. A line is a row of segments, each a chord
+// stacked over the lyrics that start under it, so chords stay over the
+// right syllable in any font and when the line wraps. Segments are split
+// further at spaces, so a long line can wrap between any two words.
+function renderSongSheet(container, sheet) {
+  container.innerHTML = '';
+  var el = function (tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  if (sheet.title) container.appendChild(el('h2', 'song-sheet-title', sheet.title));
+  if (sheet.artist) container.appendChild(el('p', 'song-sheet-artist', sheet.artist));
+  var meta = [];
+  if (sheet.capo) meta.push('Capo ' + sheet.capo);
+  if (sheet.meter) meta.push(sheet.meter);
+  if (meta.length > 0) container.appendChild(el('p', 'song-sheet-meta', meta.join(' \u00b7 ')));
+
+  sheet.sections.forEach(function (section) {
+    var sectionEl = el('section', 'song-sheet-section song-sheet-' + section.kind);
+    if (section.repeat) {
+      sectionEl.classList.add('song-sheet-repeat');
+      sectionEl.appendChild(el('p', 'song-sheet-label', section.label || 'Chorus'));
+      container.appendChild(sectionEl);
+      return;
+    }
+    if (section.label) sectionEl.appendChild(el('p', 'song-sheet-label', section.label));
+    section.lines.forEach(function (segments) {
+      var lineEl = el('div', 'song-sheet-line');
+      var hasChords = segments.some(function (seg) {
+        return seg.chord !== undefined;
+      });
+      var hasLyrics = segments.some(function (seg) {
+        return seg.text.trim() !== '';
+      });
+      if (!hasChords) {
+        lineEl.appendChild(el('span', 'song-sheet-lyrics', segments.map(function (seg) {
+          return seg.text;
+        }).join('') || '\u00a0'));
+      } else {
+        // "There are loved " -> "There ", "are ", "loved ": the chord goes
+        // on the first piece. Pieces of one word -- "glo" + "[C]ry" when a
+        // chord lands mid-word -- share a nowrap group, so the line wraps
+        // only between words.
+        var wordEl = null;
+        segments.forEach(function (seg) {
+          var pieces = seg.text.match(/\s*\S+\s*|\s+/g) || [''];
+          pieces.forEach(function (piece, i) {
+            if (wordEl === null || /^\s/.test(piece) || piece === '') {
+              wordEl = el('span', 'song-sheet-word');
+              lineEl.appendChild(wordEl);
+            }
+            var segEl = el('span', 'song-sheet-segment');
+            var chord = i === 0 ? seg.chord : undefined;
+            // An empty chord cell keeps the row's height but takes no width,
+            // so a word with no chord over it isn't pushed apart.
+            segEl.appendChild(el('span', 'song-sheet-chord', chord !== undefined ? chord : ''));
+            if (hasLyrics) segEl.appendChild(el('span', 'song-sheet-lyrics', piece || '\u00a0'));
+            wordEl.appendChild(segEl);
+            if (/\s$/.test(piece) || piece === '') wordEl = null;
+          });
+        });
+      }
+      sectionEl.appendChild(lineEl);
+    });
+    container.appendChild(sectionEl);
+  });
+}
+
+// Sheet or source: one at a time, so the output column isn't two copies
+// of the song. song-view-off (not .hidden) hides the other, so the print
+// rules can still show the sheet when the source is on screen.
+function songView() {
+  var checked = document.querySelector('input[name="songView"]:checked');
+  return checked ? checked.value : 'sheet';
+}
+
+function applySongView() {
+  var source = songView() === 'source';
+  $('song-sheet').classList.toggle('song-view-off', source);
+  $('song-output').classList.toggle('song-view-off', !source);
+}
+
 function setSongResult(data) {
   lastSong = data;
   $('song-output').textContent = data ? data.output : '';
+  var sheetEl = $('song-sheet');
+  if (data) {
+    renderSongSheet(sheetEl, data.sheet);
+    show(sheetEl);
+    show($('song-view-bar'));
+    $('song-source-label').textContent = data.format === 'chordpro' ? 'ChordPro' : 'LaTeX';
+  } else {
+    sheetEl.innerHTML = '';
+    hide(sheetEl);
+    hide($('song-view-bar'));
+  }
+  applySongView();
   $('song-copy').disabled = !data;
   $('song-save').disabled = !data;
+  $('song-print').disabled = !data;
   $('song-to-triads').disabled = !data || data.triadChords.length === 0;
   var format = getCheckedRadioValue($('form-song'), 'songFormat') || 'latex';
   $('song-save').textContent = 'Download ' + SONG_FILE_EXTENSIONS[format];
@@ -1020,6 +1120,17 @@ function initSongForm() {
     if (!lastSong) return;
     var mimeType = lastSong.format === 'latex' ? 'application/x-tex' : 'text/plain';
     triggerDownload(songFileName(lastSong), lastSong.output, mimeType);
+  });
+
+  document.querySelectorAll('input[name="songView"]').forEach(function (input) {
+    input.addEventListener('change', applySongView);
+  });
+
+  // The print rules in styles.css show only the sheet, so the browser's
+  // print dialog's "Save as PDF" makes a PDF of it.
+  $('song-print').addEventListener('click', function () {
+    if (!lastSong) return;
+    window.print();
   });
 
   $('song-to-triads').addEventListener('click', function () {

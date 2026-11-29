@@ -21,6 +21,28 @@ describe("/song", () => {
     expect(result.ok && result.data.output).toContain("[A]Hello [Bm/A]world [E9]there");
   });
 
+  it("includes the transposed song laid out as a sheet", () => {
+    const result = handleSong({ text: TEXT, transpose: 2, capo: 1 });
+    expect(result.ok && result.data.sheet).toEqual({
+      title: "Song",
+      capo: 1,
+      sections: [
+        {
+          kind: "verse",
+          label: "Verse",
+          repeat: false,
+          lines: [
+            [
+              { chord: "A", text: "Hello " },
+              { chord: "Bm/A", text: "world " },
+              { chord: "E9", text: "there" },
+            ],
+          ],
+        },
+      ],
+    });
+  });
+
   it("treats blank metadata as absent", () => {
     const result = handleSong({ text: TEXT, title: " ", capo: "", meter: "" });
     expect(result.ok && result.data.output).toMatch(/^\\beginsong\{Song\}\n\\beginverse/);
