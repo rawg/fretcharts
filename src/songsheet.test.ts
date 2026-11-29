@@ -13,6 +13,7 @@ import {
   songToLatex,
   transposeChordSymbol,
   transposeSong,
+  triadChords,
   withMeta,
 } from "./songsheet";
 
@@ -264,5 +265,14 @@ describe("convertSong", () => {
 
   it("rejects an unknown format", () => {
     expect(() => convertSong(text, { format: "pdf" as never })).toThrow(SongSheetError);
+  });
+});
+
+describe("triadChords", () => {
+  it("keeps what a triad can play, reducing slash chords to their upper chord", () => {
+    expect(triadChords(["G", "Am/G", "Am", "D9", "Bm7b5", "N.C.", "C/E"])).toEqual({
+      chords: ["G", "Am", "Bm7b5", "C"],
+      skipped: ["D9", "N.C."],
+    });
   });
 });

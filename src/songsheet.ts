@@ -29,6 +29,7 @@
  */
 
 import { semitoneToNoteName, noteToSemitone, Accidental } from "./tuning";
+import { parseChordSymbol } from "./chordSymbol";
 
 /** The input or an option (capo, meter, transpose) is invalid. */
 export class SongSheetError extends Error {
@@ -243,6 +244,33 @@ export function songChords(song: Song): string[] {
     }
   }
   return [...seen];
+}
+
+export interface TriadChords {
+  /** Chords `fretcharts-triads` can voice, slash basses dropped, deduplicated, in order. */
+  chords: string[];
+  /** Chords it can't (e.g. "G9", "D7sus4", "N.C."), as written. */
+  skipped: string[];
+}
+
+/**
+ * Splits a song's chords into those the triad search accepts and those it
+ * doesn't. A slash chord counts as its upper chord ("Am/G" -> "Am"), since
+ * the search already tries every inversion.
+ */
+export function triadChords(chords: readonly string[]): TriadChords {
+  const accepted = new Set<string>();
+  const skipped: string[] = [];
+  for (const chord of chords) {
+    const upper = chord.replace(/\/[A-G][#b]?$/, "");
+    try {
+      parseChordSymbol(upper);
+      accepted.add(upper);
+    } catch {
+      skipped.push(chord);
+    }
+  }
+  return { chords: [...accepted], skipped };
 }
 
 const SYMBOL_PARTS = /^([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?$/;

@@ -16,6 +16,7 @@ import { ChartInputError } from "../chartFieldResolver";
 import { DocumentError } from "../document";
 import { ChordSymbolError } from "../chordSymbol";
 import { TriadSearchError } from "../triads";
+import { SongSheetError } from "../songsheet";
 import type { BulkGrid, BulkSection } from "../bulk";
 
 export interface RenderOutput {
@@ -65,7 +66,8 @@ function isKnownInputError(err: unknown): err is Error {
     err instanceof ChartInputError ||
     err instanceof DocumentError ||
     err instanceof ChordSymbolError ||
-    err instanceof TriadSearchError
+    err instanceof TriadSearchError ||
+    err instanceof SongSheetError
   );
 }
 

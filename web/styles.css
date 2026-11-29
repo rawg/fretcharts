@@ -172,6 +172,9 @@ body {
 
 .panel-layout {
   display: grid;
+  /* minmax(0, ...) so wide unwrapped text (the Song tab's output) scrolls
+     inside its box instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-5);
 }
 
@@ -1164,4 +1167,36 @@ button[type="submit"]:disabled {
     grid-column: 3;
     grid-row: 1 / span 2;
   }
+}
+
+/* ---------------- Song sheets ---------------- */
+
+/* Chords line up with lyrics by column, so the text must not wrap. */
+.song-text {
+  white-space: pre;
+  overflow-x: auto;
+  line-height: 1.4;
+}
+
+.song-output {
+  max-height: 640px;
+  margin-top: 0;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.song-intro a {
+  color: var(--color-primary);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
