@@ -21,6 +21,7 @@
     <button type="button" id="tab-bulk" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-bulk">Chord sheet</button>
     <button type="button" id="tab-triads" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-triads">Triads</button>
     <button type="button" id="tab-scale" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scale">Scale</button>
+    <button type="button" id="tab-scalefinder" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scalefinder">Scale finder</button>
     <button type="button" id="tab-neck" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-neck">Neck</button>
     <button type="button" id="tab-song" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-song">Song</button>
     <span class="mode-divider" role="presentation"></span>
@@ -682,6 +683,111 @@
     </div>
   </section>
 
+  <!-- ============ SCALE FINDER MODE ============ -->
+  <section id="panel-scalefinder" class="mode-panel" role="tabpanel" aria-labelledby="tab-scalefinder">
+    <div class="panel-layout">
+    <div class="panel-input">
+    <p class="panel-intro">Name a scale and the strings and frets to search, and every note of it in that box is drawn. Five frets or fewer (or the open strings through fret 5) make a scale chart; anything wider makes a neck diagram.</p>
+    <form id="form-scalefinder">
+      <fieldset>
+        <legend>Scale</legend>
+        <div class="field">
+          <label for="scalefinder-scale">Scale <span class="required">*</span></label>
+          <input type="text" id="scalefinder-scale" name="scale" required placeholder="A minor pentatonic" />
+          <details class="hint-details">
+            <summary>Supported scales</summary>
+            <p class="hint">A tonic and a name: major, minor, dorian, phrygian, lydian, mixolydian, locrian, major pentatonic, minor pentatonic, blues (minor blues), or major blues, e.g. <code>F# dorian</code>. Or list note names, root first: <code>A C D E G</code>.</p>
+          </details>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="scalefinder-label">Title</label>
+            <input type="text" id="scalefinder-label" name="label" placeholder="The scale's name" />
+          </div>
+          <div class="field">
+            <label for="scalefinder-noteLabels">Note labels</label>
+            <select id="scalefinder-noteLabels" name="noteLabels">
+              <option value="intervals" selected>Intervals (R, b3, 5)</option>
+              <option value="notes">Note names (A, C, E)</option>
+              <option value="none">None</option>
+            </select>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Where to look</legend>
+        <div class="field-grid">
+          <div class="field">
+            <label for="scalefinder-strings">Strings</label>
+            <input type="text" id="scalefinder-strings" name="strings" placeholder="All strings" />
+            <p class="hint">e.g. <code>1-4</code> (1 = high E).</p>
+          </div>
+          <div class="field">
+            <label for="scalefinder-frets">Frets</label>
+            <input type="text" id="scalefinder-frets" name="frets" placeholder="0-12" />
+            <p class="hint">e.g. <code>5-8</code>; 0 is open.</p>
+          </div>
+          <div class="field">
+            <label for="scalefinder-tuning">Tuning</label>
+            <input type="text" id="scalefinder-tuning" name="tuning" placeholder="EADGBE" />
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="disclosures">
+      <details class="advanced">
+        <summary>Styling</summary>
+        <div class="field">
+          <div class="field-label-row">
+            <label for="scalefinder-stylesheet">Stylesheet</label>
+            <select id="scalefinder-theme" class="select-sm" aria-label="Fill stylesheet from a theme preset">
+              <option value="" selected>Start from a theme&hellip;</option>
+              <option value="dark">Dark</option>
+              <option value="colorful">Colorful</option>
+              <option value="soft">Soft (muted lines, blue root)</option>
+              <option value="orangeCrush">Orange Crush</option>
+              <option value="blueprint">Blueprint</option>
+              <option value="vintage">Vintage (parchment, wood neck)</option>
+              <option value="neon">Neon</option>
+              <option value="print">Print (black &amp; white)</option>
+            </select>
+          </div>
+          <textarea id="scalefinder-stylesheet" name="stylesheet" rows="6" placeholder="circle.root, rect.root, polygon.root { fill: #d62828; }"></textarea>
+          <p class="hint">Each root is tagged <code>root</code>.</p>
+        </div>
+        <div class="field">
+          <label for="scalefinder-defs">SVG defs</label>
+          <textarea id="scalefinder-defs" name="defs" rows="3"></textarea>
+        </div>
+      </details>
+      </div>
+
+      <div class="actions">
+        <div class="segmented format-toggle" role="radiogroup" aria-label="Output format">
+          <label><input type="radio" name="format" value="svg" checked />SVG</label>
+          <label><input type="radio" name="format" value="png" />PNG</label>
+        </div>
+        <button type="submit" id="scalefinder-submit">Find notes</button>
+      </div>
+    </form>
+    </div>
+
+    <div class="panel-output">
+      <div id="scalefinder-error" class="error-box hidden" role="alert"></div>
+      <div id="scalefinder-warning" class="warning-box hidden" role="status"></div>
+      <div id="scalefinder-loading" class="loading-box hidden">Searching...</div>
+      <div id="scalefinder-result" class="result-box"></div>
+      <div id="scalefinder-send-panel" class="result-extras hidden">
+        <div class="result-actions">
+          <button type="button" id="scalefinder-send" class="btn-secondary" disabled>Send to Scale</button>
+        </div>
+        <p class="hint">Opens the chart in its own tab, where you can edit the notes, add brackets, save it as a FretCharts file, or copy a link.</p>
+      </div>
+    </div>
+    </div>
+  </section>
+
   <!-- ============ NECK DIAGRAM MODE ============ -->
   <section id="panel-neck" class="mode-panel" role="tabpanel" aria-labelledby="tab-neck">
     <div class="panel-layout">
@@ -967,6 +1073,7 @@
             <dt>Chord Sheet</dt><dd>A grid of chord charts, one row per chord.</dd>
             <dt>Triads</dt><dd>Find triad voicings for a progression, close together on three strings.</dd>
             <dt>Scale</dt><dd>A five-fret box with any number of notes per string.</dd>
+            <dt>Scale finder</dt><dd>Name a scale and a range of strings and frets, and see every note of it there.</dd>
             <dt>Neck</dt><dd>A long stretch of the fretboard, drawn sideways.</dd>
             <dt>Song</dt><dd>Turn chords written over lyrics into LaTeX or ChordPro, and find triads for its chords.</dd>
             <dt>File</dt><dd>Open, paste, or edit a FretCharts file directly.</dd>

@@ -490,7 +490,8 @@ function showError(errorEl, message) {
 
 // ---------------------------------------------------------------------------
 // Shared render/loading/error/result flow for every form. `route` picks
-// the renderer (/chart, /bulk, /neck, /document, /triads -- see src/api).
+// the renderer (/chart, /bulk, /neck, /document, /triads, /scale-finder --
+// see src/api).
 
 // ---------------------------------------------------------------------------
 
@@ -547,6 +548,7 @@ var MODE_TABS = [
   { tab: 'tab-bulk', panel: 'panel-bulk' },
   { tab: 'tab-triads', panel: 'panel-triads' },
   { tab: 'tab-scale', panel: 'panel-scale' },
+  { tab: 'tab-scalefinder', panel: 'panel-scalefinder' },
   { tab: 'tab-neck', panel: 'panel-neck' },
   { tab: 'tab-song', panel: 'panel-song' },
   { tab: 'tab-document', panel: 'panel-document' }
@@ -877,6 +879,98 @@ function initTriadsForm() {
     });
     TabControl.activateTab('tab-bulk');
     refreshAllDocumentPreviews();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Scale finder mode
+//
+// Posts a scale and the strings/frets to search to /scale-finder, which
+// draws every matching note -- as a scale chart when the frets fit one,
+// otherwise a neck diagram -- and returns the chart's fields alongside.
+// "Send to Scale" / "Send to Neck" loads those into that tab and renders
+// it there, where the marker rows, brackets, FretCharts File, and Copy
+// link all apply, so this tab doesn't duplicate them.
+// ---------------------------------------------------------------------------
+
+// The most recent successful /scale-finder response's chart fields, or null.
+var lastScaleFinder = null;
+
+function buildScaleFinderFields() {
+  return collectFields([
+    { name: 'scale', el: $('scalefinder-scale'), type: 'text' },
+    { name: 'label', el: $('scalefinder-label'), type: 'text' },
+    { name: 'noteLabels', el: $('scalefinder-noteLabels'), type: 'text' },
+    { name: 'strings', el: $('scalefinder-strings'), type: 'text' },
+    { name: 'frets', el: $('scalefinder-frets'), type: 'text' },
+    { name: 'tuning', el: $('scalefinder-tuning'), type: 'text' },
+    { name: 'stylesheet', el: $('scalefinder-stylesheet'), type: 'text' },
+    { name: 'defs', el: $('scalefinder-defs'), type: 'text' }
+  ]);
+}
+
+function setScaleFinderResult(fields) {
+  lastScaleFinder = fields;
+  var sendBtn = $('scalefinder-send');
+  sendBtn.disabled = !fields;
+  if (fields) {
+    sendBtn.textContent = fields.chart === 'neck' ? 'Send to Neck' : 'Send to Scale';
+    show($('scalefinder-send-panel'));
+  } else {
+    hide($('scalefinder-send-panel'));
+  }
+}
+
+function initScaleFinderForm() {
+  var form = $('form-scalefinder');
+  var errorEl = $('scalefinder-error');
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+
+    var body = buildScaleFinderFields();
+    if (!body.scale) {
+      showError(errorEl, 'Enter a scale, like "A minor pentatonic" or "A C D E G".');
+      return;
+    }
+    body.format = getCheckedRadioValue(form, 'format') || 'svg';
+
+    setScaleFinderResult(null);
+    submitChart('/scale-finder', body, {
+      errorEl: errorEl,
+      warningEl: $('scalefinder-warning'),
+      loadingEl: $('scalefinder-loading'),
+      resultEl: $('scalefinder-result'),
+      submitBtn: $('scalefinder-submit'),
+      onSuccess: function (data) {
+        setScaleFinderResult(data.scaleFinder || null);
+      }
+    });
+  });
+
+  $('scalefinder-send').addEventListener('click', function () {
+    if (!lastScaleFinder) return;
+    var body = buildScaleFinderFields();
+    var fields = {
+      label: lastScaleFinder.label,
+      tuning: lastScaleFinder.tuning,
+      notes: lastScaleFinder.notes,
+      stylesheet: body.stylesheet,
+      defs: body.defs
+    };
+    var prefix = lastScaleFinder.chart === 'neck' ? 'neck' : 'scale';
+    if (prefix === 'neck') {
+      fields.firstFret = lastScaleFinder.firstFret;
+      fields.lastFret = lastScaleFinder.lastFret;
+      populateNeckForm(fields);
+    } else {
+      populateScaleForm(fields);
+    }
+    var format = getCheckedRadioValue(form, 'format') || 'svg';
+    $('form-' + prefix).querySelector('input[name="format"][value="' + format + '"]').checked = true;
+    TabControl.activateTab('tab-' + prefix);
+    refreshAllDocumentPreviews();
+    $(prefix + '-submit').click();
   });
 }
 
@@ -2124,7 +2218,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
   // Note shapes: single-chord-tab-only -- see buildSingleFields' comment.
   initJsonOrPerStringField('single-noteShapes');
-  ['single', 'bulk', 'triads', 'scale', 'neck'].forEach(function (formPrefix) {
+  ['single', 'bulk', 'triads', 'scale', 'scalefinder', 'neck'].forEach(function (formPrefix) {
     initThemePicker(formPrefix);
   });
   initSingleForm();
@@ -2133,6 +2227,7 @@ document.addEventListener('DOMContentLoaded', function () {
   initSongForm();
   initMarkerRows('scale');
   initScaleForm();
+  initScaleFinderForm();
   initMarkerRows('neck');
   initNeckForm();
   initDocumentUpload();

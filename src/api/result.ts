@@ -17,7 +17,9 @@ import { DocumentError } from "../document";
 import { ChordSymbolError } from "../chordSymbol";
 import { TriadSearchError } from "../triads";
 import { SongSheetError } from "../songsheet";
+import { ScaleFinderError } from "../scaleFinder";
 import type { BulkGrid, BulkSection } from "../bulk";
+import type { NoteMarker } from "../types";
 
 export interface RenderOutput {
   svg: string;
@@ -25,8 +27,21 @@ export interface RenderOutput {
   warnings?: string[];
   /** /triads only: the generated bulk-mode CSV. */
   csv?: string;
+  /** /scale-finder only: the chart's fields, for sending to the Scale or Neck tab. */
+  scaleFinder?: ScaleFinderFields;
   /** Grid renders only (/bulk, /triads, a type: chords /document): each chart on its own, for the print view. */
   grid?: GridParts;
+}
+
+export interface ScaleFinderFields {
+  /** Which tab's chart this is. */
+  chart: "scale" | "neck";
+  label?: string;
+  tuning?: string;
+  notes: NoteMarker[];
+  /** Neck diagrams only: the searched frets. */
+  firstFret?: number;
+  lastFret?: number;
 }
 
 export interface GridParts {
@@ -67,7 +82,8 @@ function isKnownInputError(err: unknown): err is Error {
     err instanceof DocumentError ||
     err instanceof ChordSymbolError ||
     err instanceof TriadSearchError ||
-    err instanceof SongSheetError
+    err instanceof SongSheetError ||
+    err instanceof ScaleFinderError
   );
 }
 
