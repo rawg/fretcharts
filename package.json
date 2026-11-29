@@ -26,7 +26,8 @@
   "bin": {
     "fretcharts": "dist/cli.js",
     "fretcharts-triads": "dist/triadsCli.js",
-    "fretcharts-song": "dist/songCli.js"
+    "fretcharts-song": "dist/songCli.js dist/scaleCli.js",
+    "fretcharts-scale": "dist/scaleCli.js"
   },
   "main": "dist/chart.js",
   "types": "dist/chart.d.ts",
@@ -37,7 +38,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "build": "tsc && chmod +x dist/cli.js dist/triadsCli.js dist/songCli.js",
+    "build": "tsc && chmod +x dist/cli.js dist/triadsCli.js dist/songCli.js dist/scaleCli.js",
     "prepare": "npm run build",
     "build:web": "node scripts/build-web.mjs --minify",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.browser.json",
