@@ -1,6 +1,6 @@
 ---
 name: fretcharts-file
-description: Write a FretCharts file (.yaml) — a chord chart, scale chart, neck diagram, or chord grid — from a musical description such as "A minor pentatonic in all five CAGED positions" or "ii-V-I triads in Bb on strings 2-4". Use when the user asks for a FretCharts file, chart, diagram, or chord sheet, or to edit one.
+description: Write a FretCharts file (.yaml) — a chord chart, scale chart, neck diagram, chord grid, or song sheet — from a musical description such as "A minor pentatonic in all five CAGED positions" or "ii-V-I triads in Bb on strings 2-4". Use when the user asks for a FretCharts file, chart, diagram, or chord sheet, or to edit one.
 ---
 
 # Writing FretCharts files
@@ -72,8 +72,9 @@ than being silently dropped.
 | `scale` | a compact vertical box, any number of notes per string; must fit in 5 frets | `notes` |
 | `neck` | a horizontal fretboard over a fret range, nut on the left | `notes` |
 | `chords` | a grid of chord boxes from inline CSV | `csv` (or `csvFile`) |
+| `song` | not an image: chords over lyrics, converted to LaTeX or ChordPro | `text` |
 
-Fields every type takes: `label` (title; `collectionLabel` for `chords`),
+Fields every chart type takes (not `song`, which has its own; see below): `label` (title; `collectionLabel` for `chords`),
 `tuning` (low string first, e.g. `DADGBE`; its length sets the string
 count), `labelTuning`, `transpose`, `stylesheet` / `stylesheetFile`,
 `defs` / `defsFile`, `output`.
@@ -186,6 +187,34 @@ Paste its rows under the `csv: |` header. For several string groups in one
 image, run it once per group and add a `header` column with a heading row
 before each group's rows (shift each row's cells right by one, starting
 with an empty `header` cell).
+
+### `song` (song sheets)
+
+```yaml
+type: song
+artist: Ada R. Habershon and Charles H. Gabriel
+capo: 2
+text: |
+  # Will the Circle Be Unbroken?
+  [Chorus]
+  G                  G7
+  Will the circle be unbroken
+  C                 G
+  By and by, by and by?
+```
+
+- `text` is chords written over lyrics. A line of nothing but chord symbols
+  goes over the line below it, so line chords up with the syllable they
+  fall on. `[Verse 1]`, `[Chorus]`, and `[Bridge]` start sections; an empty
+  `[Chorus]` repeats the chorus; `# Title` sets the title.
+- If the text's first line starts with spaces, write `text: |2`, or YAML
+  will treat those spaces as indentation.
+- Other fields: `title`, `artist`, `capo`, `meter` (`"3/4"`), `transpose`,
+  `accidentals` (`sharp`/`flat`), `format` (`latex`, `chordpro`), `output`.
+- To validate, convert it instead of rendering a PNG:
+  `node dist/cli.js --file <file>.yaml` prints LaTeX. Check that each
+  `\[G]` lands on the intended syllable.
+- Only use lyrics the user supplied or that are in the public domain.
 
 ## Styling
 

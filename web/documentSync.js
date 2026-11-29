@@ -20,7 +20,11 @@
  *     integers; bare true/false. (No floats, dates, anchors, tags, flow
  *     sequences/mappings at the top level, etc.)
  *   - `key: |` followed by an indented block of raw multi-line text
- *     (stylesheet/defs/csv).
+ *     (stylesheet/defs/csv/text), optionally with an indentation
+ *     indicator and/or chomping indicator (`|2`, `|-`, `|2-`). `stringify`
+ *     writes `|2` when the text's first line starts with a space -- a
+ *     song's chord line often does -- since YAML would otherwise take
+ *     that space as part of the indentation.
  *   - `key:` followed by a nested one-level-deep map of `key: value`
  *     pairs, each indented exactly 2 spaces (`defaults`).
  *   - `key:` followed by a list of marker objects, each either a
@@ -114,10 +118,13 @@
     }
     if (typeof value !== 'string' || value === '') return;
     if (value.indexOf('\n') !== -1) {
-      lines.push(key + ': |');
       var normalized = value.replace(/\r\n/g, '\n');
       var textLines = normalized.split('\n');
       if (textLines[textLines.length - 1] === '') textLines.pop();
+      var firstContent = textLines.filter(function (l) {
+        return l.trim() !== '';
+      })[0];
+      lines.push(key + ': |' + (firstContent && /^\s/.test(firstContent) ? '2' : ''));
       textLines.forEach(function (l) {
         lines.push(l === '' ? '' : '  ' + l);
       });
@@ -261,6 +268,8 @@
     'stylesheet',
     'defs',
   ];
+  // `text` last: it's long, and the metadata reads better above it.
+  var SONG_FIELD_ORDER = ['title', 'artist', 'capo', 'meter', 'transpose', 'accidentals', 'format', 'text'];
   var NECK_FIELD_ORDER = [
     'label',
     'tuning',
@@ -319,6 +328,10 @@
       appendField(lines, 'transpose', fields.transpose);
       appendField(lines, 'stylesheet', fields.stylesheet);
       appendField(lines, 'defs', fields.defs);
+    } else if (type === 'song') {
+      SONG_FIELD_ORDER.forEach(function (key) {
+        appendField(lines, key, fields[key]);
+      });
     } else {
       throw new ParseError('Unknown FretCharts file type: ' + type);
     }
@@ -471,6 +484,8 @@
    */
   function parse(yamlText) {
     var rawLines = yamlText.replace(/\r\n/g, '\n').split('\n');
+    // A final newline ends the last line; it doesn't start an empty one.
+    if (rawLines.length > 0 && rawLines[rawLines.length - 1] === '') rawLines.pop();
     var fields = {};
     var type;
 
@@ -492,12 +507,16 @@
       var key = line.slice(0, colonIdx).trim();
       var rest = line.slice(colonIdx + 1).trim();
 
-      if (rest === '|') {
+      var blockHeader = /^\|(?:([1-9])([-+]?)|([-+])([1-9]?))?$/.exec(rest);
+      if (blockHeader) {
         // Block scalar: consume subsequent indented lines verbatim (no
-        // comment-stripping), dedented to the first content line's indent.
+        // comment-stripping), dedented to the indentation indicator if
+        // given, else to the first content line's indent.
+        var indicator = blockHeader[1] || blockHeader[4];
+        var chomping = blockHeader[2] || blockHeader[3] || '';
         i++;
         var blockLines = [];
-        var blockIndent = null;
+        var blockIndent = indicator ? Number(indicator) : null;
         while (i < rawLines.length && (rawLines[i].trim() === '' || lineIndent(rawLines[i]) > 0)) {
           if (rawLines[i].trim() !== '') {
             if (blockIndent === null) blockIndent = lineIndent(rawLines[i]);
@@ -507,8 +526,12 @@
           }
           i++;
         }
+        if (chomping === '+') {
+          fields[key] = blockLines.join('\n') + (blockLines.length > 0 ? '\n' : '');
+          continue;
+        }
         while (blockLines.length > 0 && blockLines[blockLines.length - 1] === '') blockLines.pop();
-        fields[key] = blockLines.join('\n') + (blockLines.length > 0 ? '\n' : '');
+        fields[key] = blockLines.join('\n') + (blockLines.length > 0 && chomping !== '-' ? '\n' : '');
         continue;
       }
 
@@ -581,9 +604,9 @@
     }
 
     if (!type) {
-      throw new ParseError('FretCharts file is missing a "type" field (must be "chord", "scale", "neck", or "chords")');
+      throw new ParseError('FretCharts file is missing a "type" field (must be "chord", "scale", "neck", "chords", or "song")');
     }
-    if (type !== 'chord' && type !== 'scale' && type !== 'neck' && type !== 'chords') {
+    if (type !== 'chord' && type !== 'scale' && type !== 'neck' && type !== 'chords' && type !== 'song') {
       throw new ParseError('Unrecognized "type": ' + JSON.stringify(type));
     }
 

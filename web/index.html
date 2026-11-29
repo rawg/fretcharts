@@ -877,21 +877,33 @@
         </div>
       </fieldset>
 
+      <div class="disclosures">
+      <details class="advanced document-preview">
+        <summary>FretCharts file preview</summary>
+        <pre id="song-document-preview" class="document-preview-text"></pre>
+      </details>
+      </div>
+
       <div class="actions">
         <div class="segmented format-toggle" role="radiogroup" aria-label="Output format">
           <label><input type="radio" name="songFormat" value="latex" checked />LaTeX</label>
           <label><input type="radio" name="songFormat" value="chordpro" />ChordPro</label>
         </div>
-        <button type="button" id="song-copy" class="btn-secondary" disabled>Copy</button>
-        <button type="button" id="song-save" class="btn-secondary" disabled>Download .tex</button>
-        <button type="button" id="song-to-triads" class="btn-secondary" disabled>Find triads</button>
+        <button type="button" id="song-share" class="btn-secondary">Copy link</button>
+        <button type="button" id="song-download" class="btn-secondary">FretCharts File</button>
       </div>
-      <p id="song-copy-status" class="hint share-status hidden"></p>
+      <p id="song-share-status" class="hint share-status hidden"></p>
     </form>
     </div>
 
     <div class="panel-output">
       <div id="song-error" class="error-box hidden" role="alert"></div>
+      <div class="result-actions">
+        <button type="button" id="song-copy" class="btn-secondary" disabled>Copy</button>
+        <button type="button" id="song-save" class="btn-secondary" disabled>Download .tex</button>
+        <button type="button" id="song-to-triads" class="btn-secondary" disabled>Find triads</button>
+      </div>
+      <p id="song-copy-status" class="hint hidden"></p>
       <p id="song-chords" class="hint hidden"></p>
       <pre id="song-output" class="document-preview-text song-output" aria-live="polite"></pre>
     </div>

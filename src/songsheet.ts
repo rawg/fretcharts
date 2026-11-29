@@ -82,6 +82,26 @@ export type SongFormat = "latex" | "chordpro" | "chords";
 
 export const SONG_FORMATS: readonly SongFormat[] = ["latex", "chordpro", "chords"];
 
+const FORMAT_FOR_EXTENSION: Record<string, SongFormat> = {
+  ".tex": "latex",
+  ".latex": "latex",
+  ".cho": "chordpro",
+  ".chordpro": "chordpro",
+  ".chopro": "chordpro",
+  ".crd": "chordpro",
+};
+
+/** The format an output path's extension asks for (".tex" -> latex, ".cho" -> chordpro), or undefined. */
+export function songFormatForPath(outputPath: string | undefined): SongFormat | undefined {
+  const match = outputPath !== undefined ? /\.[^./\\]+$/.exec(outputPath) : null;
+  return match !== null ? FORMAT_FOR_EXTENSION[match[0].toLowerCase()] : undefined;
+}
+
+/** Writes a {@link Meter} back as "3/4". */
+export function formatMeter(meter: Meter): string {
+  return `${meter.beats}/${meter.unit}`;
+}
+
 // ---------------------------------------------------------------------------
 // Chord recognition
 // ---------------------------------------------------------------------------

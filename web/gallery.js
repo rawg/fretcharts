@@ -361,5 +361,37 @@ var GALLERY_EXAMPLES = [
       '  circle.root, rect.root, polygon.root { fill: #FA9115; }',
       '  text.root { fill: #1e1e1e; font-weight: bold; }'
     ].join('\n')
+  },
+  {
+    id: 'song-circle',
+    title: 'Will the Circle Be Unbroken?',
+    kind: 'Song',
+    description: 'Chords written over lyrics, converted to LaTeX for the songs package. Open it in the editor to switch to ChordPro, transpose it, or find triads for its chords.',
+    document: [
+      'type: song',
+      'artist: Ada R. Habershon and Charles H. Gabriel',
+      'capo: 2',
+      'text: |',
+      '  # Will the Circle Be Unbroken?',
+      '  [Verse 1]',
+      '  G                           G7',
+      '  There are loved ones in the glory,',
+      '  C                          G',
+      '  Whose dear forms you often miss;',
+      '  G                           Em',
+      '  When you close your earthly story,',
+      '  G        D                  G',
+      '  Will you join them in their bliss?',
+      '',
+      '  [Chorus]',
+      '  G                  G7',
+      '  Will the circle be unbroken',
+      '  C                 G',
+      '  By and by, by and by?',
+      '  G                Em',
+      '  Is a better home awaiting',
+      '  G           D      G',
+      '  In the sky, in the sky?'
+    ].join('\n')
   }
 ];

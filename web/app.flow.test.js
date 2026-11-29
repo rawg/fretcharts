@@ -1177,13 +1177,24 @@ describe('Start tab', () => {
     expect(isActive(window, 'panel-single')).toBe(false);
     const cards = window.document.querySelectorAll('#gallery-list .gallery-card');
     expect(cards.length).toBe(window.GALLERY_EXAMPLES.length);
+    const songCount = window.GALLERY_EXAMPLES.filter(function (ex) {
+      return /^type: song$/m.test(ex.document);
+    }).length;
+    expect(songCount).toBeGreaterThan(0);
     await waitFor(function () {
-      return window.document.querySelectorAll('#gallery-list .result-box img').length === cards.length;
+      return (
+        window.document.querySelectorAll('#gallery-list .result-box img').length === cards.length - songCount &&
+        window.document.querySelectorAll('#gallery-list .result-box pre.song-output').length === songCount
+      );
     });
     // Rendered as images, so one example's <style> can't restyle another's.
     expect(window.document.querySelectorAll('#gallery-list svg').length).toBe(0);
-    expect(routes.length).toBe(cards.length);
+    expect(routes.length).toBe(cards.length - songCount);
     expect(new Set(routes)).toEqual(new Set(['/document']));
+    // Song examples show their converted text instead.
+    const songOutputs = window.document.querySelectorAll('#gallery-list .result-box pre.song-output');
+    expect(songOutputs.length).toBe(songCount);
+    expect(songOutputs[0].textContent).toMatch(/^\\beginsong/);
   });
 
   it('reopens the last-used tab instead, and renders the gallery only once Start is opened', async () => {
@@ -1203,11 +1214,13 @@ describe('Start tab', () => {
     window.document.getElementById('tab-start').click();
     window.document.getElementById('tab-start').click();
     expect(isActive(window, 'panel-start')).toBe(true);
-    const cards = window.document.querySelectorAll('#gallery-list .gallery-card');
+    const chartCount = window.GALLERY_EXAMPLES.filter(function (ex) {
+      return !/^type: song$/m.test(ex.document);
+    }).length;
     await waitFor(function () {
-      return window.document.querySelectorAll('#gallery-list .result-box img').length === cards.length;
+      return window.document.querySelectorAll('#gallery-list .result-box img').length === chartCount;
     });
-    expect(routes.length).toBe(cards.length);
+    expect(routes.length).toBe(chartCount);
   });
 
   it('remembers the tab a visitor switches to', () => {
@@ -1552,5 +1565,73 @@ describe('web UI: song tab', () => {
     expect(window.document.getElementById('triads-chords').value).toBe('G C');
     expect(window.document.getElementById('triads-collectionLabel').value).toBe('My Song');
     expect(window.document.getElementById('triads-warning').classList.contains('hidden')).toBe(true);
+  });
+});
+
+describe('web UI: song FretCharts files', () => {
+  const SONG_DOC = [
+    'type: song',
+    'title: Circle Song',
+    'capo: 2',
+    'transpose: 2',
+    'format: chordpro',
+    'text: |2',
+    '    G     C',
+    '  la la la la',
+    '',
+  ].join('\n');
+
+  it('loads a type: song file into the Song tab and converts it', async () => {
+    const window = loadApp();
+    await uploadFile(window, SONG_DOC, 'song.yaml');
+    expect(isActive(window, 'panel-song')).toBe(true);
+    expect(window.document.getElementById('song-title').value).toBe('Circle Song');
+    expect(window.document.getElementById('song-capo').value).toBe('2');
+    expect(window.document.getElementById('song-transpose').value).toBe('2');
+    expect(window.document.getElementById('song-text').value).toBe('  G     C\nla la la la\n');
+    expect(window.document.querySelector('#form-song input[name="songFormat"][value="chordpro"]').checked).toBe(true);
+    expect(window.document.getElementById('song-output').textContent).toContain('la[A] la la[D] la');
+  });
+
+  it('downloads the tab as a type: song file that loads back the same', async () => {
+    const window = loadApp();
+    await uploadFile(window, SONG_DOC, 'song.yaml');
+    const downloaded = await clickDownload(window, 'song');
+    expect(downloaded).toMatch(/^type: song\n/);
+    expect(downloaded).toContain('text: |2\n    G     C\n  la la la la\n');
+    expect(downloaded).toContain('format: chordpro');
+
+    const again = loadApp();
+    await uploadFile(again, downloaded, 'song.yaml');
+    expect(again.document.getElementById('song-output').textContent).toBe(
+      window.document.getElementById('song-output').textContent,
+    );
+  });
+
+  it('trims line-end spaces and leaves the default format out of the file', async () => {
+    const window = loadApp();
+    window.document.getElementById('song-text').value = 'G   \nla  \n';
+    const downloaded = await clickDownload(window, 'song');
+    expect(downloaded).toContain('text: |\n  G\n  la\n');
+    expect(downloaded).not.toContain('format:');
+  });
+
+  it('shares the song as a link that opens the Song tab', async () => {
+    const window = loadApp();
+    await uploadFile(window, SONG_DOC, 'song.yaml');
+    const link = await clickShare(window, 'song');
+    expect(link).toMatch(/#doc=/);
+
+    const opened = loadApp(link);
+    expect(isActive(opened, 'panel-song')).toBe(true);
+    expect(opened.document.getElementById('song-title').value).toBe('Circle Song');
+  });
+
+  it('previews the file as you type', () => {
+    const window = loadApp();
+    const title = window.document.getElementById('song-title');
+    title.value = 'Live';
+    title.dispatchEvent(new window.Event('input', { bubbles: true }));
+    expect(window.document.getElementById('song-document-preview').textContent).toContain('title: Live');
   });
 });

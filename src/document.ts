@@ -1,7 +1,9 @@
 /**
  * A single, self-contained YAML (or JSON, which parses as a YAML subset)
  * file describing one chart: a chord, a scale chart, a neck diagram, or a
- * series of chords (bulk/CSV mode) -- everything that chord notation, the
+ * series of chords (bulk/CSV mode) -- or a song sheet (`type: song`), which
+ * converts to LaTeX/ChordPro text rather than an image (see
+ * `songDocumentText`) -- everything that chord notation, the
  * scale-chart marker model, and the CLI's styling flags can already
  * express, in one human-editable file instead of a shell command. `type:`
  * discriminates which of the four it is; every other key reuses the same
@@ -42,6 +44,7 @@ import { writeSvgOutput, isDocumentOutputPath, writeDocumentOutput } from "./out
 import { transposeBrackets, transposeNotation, transposeMarkers, transposeFretRange } from "./transpose";
 import { parseTuning, DEFAULT_TUNING } from "./tuning";
 import { VERSION, compareVersions, isVersion } from "./version";
+import { SONG_FORMATS, SongFormat, convertSong, parseCapo, parseMeter, songFormatForPath } from "./songsheet";
 
 /** Raised for malformed document structure -- unknown/missing `type`, unrecognized fields, conflicting fields, or a `stylesheetFile`/`csvFile` that can't be read. */
 export class DocumentError extends Error {
@@ -136,7 +139,36 @@ export interface ChordsDocument {
   output?: string;
 }
 
-export type ChartDocument = ChordDocument | ScaleDocument | NeckDocument | ChordsDocument;
+/**
+ * A song sheet: chords-over-lyrics `text` (see src/songsheet.ts) plus the
+ * same metadata `fretcharts-song` takes. Running one writes LaTeX or
+ * ChordPro text, not an image -- see songDocumentText.
+ */
+export interface SongDocument {
+  type: "song";
+  /** See DocumentCommonFields.version. */
+  version?: string;
+  /** The chords-over-lyrics text, typically a YAML block scalar (`text: |`). */
+  text: string;
+  title?: string;
+  artist?: string;
+  /** Capo fret, 0-24. */
+  capo?: number;
+  /** Time signature, e.g. "3/4". */
+  meter?: string;
+  /** Moves every chord by this many half steps when converted; `text` stays as written. */
+  transpose?: number;
+  /** Spelling for transposed chords. Default: guessed from the new key. */
+  accidentals?: "sharp" | "flat";
+  /** Default output format; an output path's .tex/.cho extension overrides it. Default "latex". */
+  format?: SongFormat;
+  output?: string;
+}
+
+export type ChartDocument = ChordDocument | ScaleDocument | NeckDocument | ChordsDocument | SongDocument;
+
+/** Every `type:` value, for error messages. */
+const DOCUMENT_TYPES = '"chord", "scale", "neck", "chords", "song"';
 
 type FieldType = "string" | "boolean" | "number" | "stringOrArray" | "object";
 
@@ -204,6 +236,34 @@ const CHORDS_FIELDS: FieldSpec[] = [
   { key: "transpose", type: "number" },
   { key: "output", type: "string" },
 ];
+
+const SONG_FIELDS: FieldSpec[] = [
+  { key: "version", type: "string" },
+  { key: "text", type: "string", required: true },
+  { key: "title", type: "string" },
+  { key: "artist", type: "string" },
+  { key: "capo", type: "number" },
+  { key: "meter", type: "string" },
+  { key: "transpose", type: "number" },
+  { key: "accidentals", type: "string" },
+  { key: "format", type: "string" },
+  { key: "output", type: "string" },
+];
+
+/** Value checks beyond validateFields' types, with the same messages fretcharts-song gives. */
+function validateSongValues(obj: Record<string, unknown>): void {
+  if (obj.capo !== undefined) parseCapo(String(obj.capo));
+  if (obj.meter !== undefined) parseMeter(obj.meter as string);
+  if (obj.transpose !== undefined && !Number.isInteger(obj.transpose)) {
+    throw new DocumentError('"transpose" must be a whole number of half steps for type: song');
+  }
+  if (obj.accidentals !== undefined && obj.accidentals !== "sharp" && obj.accidentals !== "flat") {
+    throw new DocumentError('"accidentals" must be "sharp" or "flat" for type: song');
+  }
+  if (obj.format !== undefined && !SONG_FORMATS.includes(obj.format as SongFormat)) {
+    throw new DocumentError(`"format" must be one of ${SONG_FORMATS.map((f) => JSON.stringify(f)).join(", ")} for type: song`);
+  }
+}
 
 /** Fields a `type: chords` document's `defaults` may set -- exactly the CLI's own bulk-mode-recognized fields, minus "stylesheetPath" (rejected, see ChordsDocument.defaults's doc comment). */
 const ALLOWED_BULK_DEFAULT_FIELDS = new Set<keyof RawChartFields>(Object.values(COLUMN_TO_FIELD));
@@ -388,7 +448,7 @@ export function parseDocumentWithWarnings(yamlText: string): { doc: ChartDocumen
 
   const type = obj.type;
   if (typeof type !== "string") {
-    throw new DocumentError('document is missing a "type" field (must be one of "chord", "scale", "neck", "chords")');
+    throw new DocumentError(`document is missing a "type" field (must be one of ${DOCUMENT_TYPES})`);
   }
 
   switch (type) {
@@ -425,9 +485,14 @@ export function parseDocumentWithWarnings(yamlText: string): { doc: ChartDocumen
       }
       return { doc: obj as unknown as ChordsDocument, warnings };
     }
+    case "song": {
+      validateFields(obj, SONG_FIELDS, "song", lenient);
+      validateSongValues(obj);
+      return { doc: obj as unknown as SongDocument, warnings };
+    }
     default:
       throw new DocumentError(
-        `unrecognized "type": ${JSON.stringify(type)} (must be one of "chord", "scale", "neck", "chords")` +
+        `unrecognized "type": ${JSON.stringify(type)} (must be one of ${DOCUMENT_TYPES})` +
           (newer ? `; this file was written by FretCharts ${version}, so upgrading from ${VERSION} may help` : ""),
       );
   }
@@ -525,6 +590,12 @@ export function buildDocument(
   doc: ChartDocument,
   basePath: string,
 ): { svg: string; output?: string; warnings: string[]; grid?: BulkGrid } {
+  if (doc.type === "song") {
+    throw new DocumentError(
+      "a type: song file is a song sheet, not a chart: it converts to LaTeX or ChordPro text " +
+        "(the Song tab in the web UI, or fretcharts-song / fretcharts --file on the command line)",
+    );
+  }
   const stylesheet = resolveStylesheet(doc, basePath);
   const defs = resolveDefs(doc, basePath);
   const svgOptions = stylesheet !== undefined || defs !== undefined ? { stylesheet, defs } : undefined;
@@ -588,6 +659,40 @@ export function buildDocument(
   }
 }
 
+/**
+ * Converts a song document to text: `format` if given, else the
+ * document's own `format`, else LaTeX.
+ */
+export function songDocumentText(doc: SongDocument, format?: SongFormat): string {
+  return convertSong(doc.text, {
+    format: format ?? doc.format,
+    title: doc.title,
+    artist: doc.artist,
+    capo: doc.capo,
+    meter: doc.meter !== undefined ? parseMeter(doc.meter) : undefined,
+    transpose: doc.transpose,
+    accidental: doc.accidentals,
+  });
+}
+
+/**
+ * Writes a song document's text to stdout or `outputPath`. A .tex/.cho
+ * extension picks the format; any other extension uses the document's
+ * own `format`. Image extensions are refused, since there's nothing to draw.
+ */
+function writeSongOutput(doc: SongDocument, outputPath: string | undefined): number {
+  if (outputPath !== undefined && /\.(svg|png)$/i.test(outputPath)) {
+    process.stderr.write(
+      `a type: song file converts to text, not an image: use an --output path ending in .tex or .cho, not ${JSON.stringify(path.extname(outputPath))}\n`,
+    );
+    return 1;
+  }
+  const text = songDocumentText(doc, songFormatForPath(outputPath));
+  if (outputPath === undefined) process.stdout.write(text);
+  else fs.writeFileSync(outputPath, text, "utf8");
+  return 0;
+}
+
 export interface RunDocumentOptions {
   documentPath: string;
   /** Overrides the document's own `output:` field, if given. */
@@ -610,6 +715,9 @@ export interface RunDocumentOptions {
  * "`--file` reformat never reads/writes anything but `documentPath`
  * itself" contract `runDocument` documents; use the CLI's `--file` to
  * actually render the file if you need to inspect it first.
+ *
+ * A `type: song` document is also a no-op: renaming chords in its text
+ * would change their lengths and knock the lyrics out of line.
  *
  * `notes`' shape is preserved: a compact string stays a compact string
  * (re-stringified via `stringifyNoteMarkersCompact`), a native list stays
@@ -638,10 +746,13 @@ function bakeTransposeIntoDoc(doc: ChartDocument): void {
       const shiftedBrackets = transposeBrackets(brackets, halfSteps);
       doc.brackets = typeof doc.brackets === "string" ? stringifyBracketsCompact(shiftedBrackets) : shiftedBrackets;
     }
-  } else if (doc.csv !== undefined) {
+  } else if (doc.type === "chords" && doc.csv !== undefined) {
     doc.csv = transposeCsvNotes(doc.csv, doc.defaults ?? {}, halfSteps);
   } else {
-    return; // csvFile-referenced chords document -- see doc comment above.
+    // A csvFile-referenced chords document -- see doc comment above -- or
+    // a song, whose chord names can't be rewritten in its text without
+    // shifting the columns they're lined up by.
+    return;
   }
   doc.transpose = undefined;
 }
@@ -690,6 +801,10 @@ export async function runDocument(options: RunDocumentOptions): Promise<number> 
         bakeTransposeIntoDoc(doc);
       }
       return writeDocumentOutput(doc, resolvedOutput);
+    }
+
+    if (doc.type === "song") {
+      return writeSongOutput(doc, resolvedOutput);
     }
 
     const basePath = path.dirname(path.resolve(options.documentPath));
