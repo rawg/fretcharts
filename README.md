@@ -1118,8 +1118,11 @@ both); a shift that would put a
 marker below the nut leaves notes unbaked with an alert, rather than
 attempting it.
 
-The tabs are grouped as **Start** | **Chord**, **Chord sheet** (bulk CSV),
-**Triads**, **Scale**, **Scale finder**, **Neck**, **Song** | **File** (a raw FretCharts file). The page
+The tabs are grouped as **Start** | *Diagrams*: **Chord**, **Chord sheet**
+(bulk CSV), **Scale**, **Neck** | *Tools*: **Triads**, **Scale finder**,
+**Song** | **File** (a raw FretCharts file). Diagrams draw one kind of chart
+from what you type; tools find or convert something and can send their
+results to a diagram tab. The page
 reopens whichever tab was used last (remembered in `localStorage`), or Start
 on a first visit; a `#doc=` link opens its own tab instead.
 

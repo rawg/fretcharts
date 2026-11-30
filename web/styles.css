@@ -150,12 +150,40 @@ body {
   border-bottom-color: var(--color-primary);
 }
 
-/* Separates Start | the builders | File. */
+/* Separates Start | Diagrams | Tools | File. */
 .mode-divider {
   flex: 0 0 auto;
+  align-self: stretch;
   width: 1px;
   margin: var(--spacing-2) var(--spacing-2) var(--spacing-2);
   background: var(--color-border);
+}
+
+/* Diagrams (charts you draw) and Tools (finders and converters that feed
+   them), each a labeled run of tabs. Start and File sit on the same
+   baseline as the tabs, below the labels. */
+.mode-toggle {
+  align-items: flex-end;
+}
+
+.mode-group {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+}
+
+.mode-group-label {
+  padding: var(--spacing-2) var(--spacing-4) 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.mode-group-tabs {
+  display: flex;
+  gap: var(--spacing-1);
 }
 
 .mode-panel {
@@ -516,10 +544,25 @@ input[type="radio"] {
 
 .overview-tabs {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  /* A shared minimum keeps the Diagrams, Tools, and File lists aligned. */
+  grid-template-columns: minmax(7.5em, max-content) minmax(0, 1fr);
   gap: var(--spacing-2) var(--spacing-3);
   margin: 0;
   font-size: 0.9rem;
+}
+
+.overview-tabs-heading {
+  margin: 0 0 var(--spacing-2);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.overview-tabs + .overview-tabs-heading,
+.overview-tabs + .overview-tabs {
+  margin-top: var(--spacing-4);
 }
 
 .overview-tabs dt {
@@ -1113,6 +1156,10 @@ button[type="submit"]:disabled {
   .mode-btn {
     font-size: 0.9rem;
     padding: var(--spacing-2) var(--spacing-3);
+  }
+
+  .mode-group-label {
+    padding: var(--spacing-1) var(--spacing-3) 0;
   }
 
   .actions .format-toggle {

@@ -1246,10 +1246,8 @@ describe('web UI: scale finder tab', () => {
     });
   }
 
-  it('sits right after Scale and activates its panel', () => {
+  it('opens its panel from the Tools group', () => {
     const window = loadApp();
-    const tabs = Array.from(window.document.querySelectorAll('.mode-btn')).map((b) => b.id);
-    expect(tabs.indexOf('tab-scalefinder')).toBe(tabs.indexOf('tab-scale') + 1);
     window.document.getElementById('tab-scalefinder').click();
     expect(isActive(window, 'panel-scalefinder')).toBe(true);
   });
@@ -1333,6 +1331,27 @@ describe('web UI: scale finder tab', () => {
     await waitFor(function () {
       return routes[routes.length - 1].route === '/neck';
     });
+  });
+});
+
+describe('web UI: tab groups', () => {
+  it('groups the diagram tabs apart from the tools, between Start and File', () => {
+    const window = loadApp();
+    const doc = window.document;
+    const group = (label) =>
+      Array.from(doc.querySelectorAll('.mode-group'))
+        .find((g) => g.querySelector('.mode-group-label').textContent === label)
+        .querySelectorAll('.mode-btn');
+    const ids = (nodes) => Array.from(nodes).map((b) => b.id);
+    expect(ids(group('Diagrams'))).toEqual(['tab-single', 'tab-bulk', 'tab-scale', 'tab-neck']);
+    expect(ids(group('Tools'))).toEqual(['tab-triads', 'tab-scalefinder', 'tab-song']);
+    const all = ids(doc.querySelectorAll('.mode-toggle .mode-btn'));
+    expect(all[0]).toBe('tab-start');
+    expect(all[all.length - 1]).toBe('tab-document');
+
+    doc.getElementById('tab-song').click();
+    expect(isActive(window, 'panel-song')).toBe(true);
+    expect(doc.getElementById('tab-song').getAttribute('aria-selected')).toBe('true');
   });
 });
 
