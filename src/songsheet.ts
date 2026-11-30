@@ -1,6 +1,7 @@
 /**
- * Song sheets: plain-text "chords over lyrics" -> a structured {@link Song}
- * -> LaTeX (for the `songs` package) or ChordPro.
+ * Song sheets: plain-text "chords over lyrics" (or ChordPro, see
+ * {@link parseChordPro}) -> a structured {@link Song} -> LaTeX (for the
+ * `songs` package) or ChordPro.
  *
  * The input is the format most chord sites and notebooks use:
  *
@@ -155,8 +156,167 @@ function sectionKind(label: string): SectionKind {
   return "verse";
 }
 
-/** Parses chords-over-lyrics text into a {@link Song}. */
+/**
+ * Parses a song into a {@link Song}: ChordPro if {@link looksLikeChordPro}
+ * says so (see {@link parseChordPro}), chords-over-lyrics text otherwise.
+ */
 export function parseSongText(text: string): Song {
+  return looksLikeChordPro(text) ? parseChordPro(text) : parseChordsOverLyrics(text);
+}
+
+/** A `{directive}` or `{directive: value}` on a line of its own. */
+const DIRECTIVE_LINE = /^\s*\{\s*([A-Za-z_][\w-]*)\s*(?:[:\s]\s*(.*?))?\s*\}\s*$/;
+
+/**
+ * True if the text reads as ChordPro: it has a `{directive}` line, or a
+ * line with an inline `[chord]` and something else on it -- lyrics or
+ * another chord. A bracket alone on its line (`[Chorus]`, even `[A]`) is a
+ * chords-over-lyrics section header, so that never counts by itself.
+ */
+export function looksLikeChordPro(text: string): boolean {
+  for (const raw of text.split(/\r?\n/)) {
+    if (DIRECTIVE_LINE.test(raw)) return true;
+    if (/^\s*\[[^\]]*\]\s*$/.test(raw)) continue;
+    for (const match of raw.matchAll(/\[([^\]]*)\]/g)) {
+      if (isChordSymbol(match[1].trim())) return true;
+    }
+  }
+  return false;
+}
+
+const SECTION_DIRECTIVES: Record<string, SectionKind> = {
+  start_of_verse: "verse",
+  sov: "verse",
+  start_of_chorus: "chorus",
+  soc: "chorus",
+  start_of_bridge: "bridge",
+  sob: "bridge",
+};
+
+/**
+ * A section directive's label: `{start_of_verse: Verse 1}`, or ChordPro 6's
+ * `{start_of_verse label="Verse 1"}`.
+ */
+function directiveLabel(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const attr = /^label\s*=\s*"([^"]*)"$|^label\s*=\s*'([^']*)'$/.exec(value);
+  const label = (attr !== null ? (attr[1] ?? attr[2]) : value).trim();
+  return label !== "" ? label : undefined;
+}
+
+/** A ChordPro line with its `[chords]` pulled out and placed at the columns they sat at in the lyrics. */
+function chordProLine(line: string): SongLine {
+  const chords: ChordPlacement[] = [];
+  let lyrics = "";
+  let pos = 0;
+  for (const match of line.matchAll(/\[([^\]]*)\]/g)) {
+    lyrics += line.slice(pos, match.index);
+    pos = (match.index ?? 0) + match[0].length;
+    const chord = match[1].trim();
+    if (chord !== "") chords.push({ chord, column: lyrics.length });
+  }
+  lyrics = (lyrics + line.slice(pos)).trimEnd();
+  return { lyrics: lyrics.trim() === "" ? "" : lyrics, chords };
+}
+
+/**
+ * Parses ChordPro (https://www.chordpro.org/) into a {@link Song}.
+ *
+ * - `{title}`/`{t}`, `{artist}`, `{capo}`, and `{time}` set the metadata;
+ *   `{subtitle}`/`{st}` is the artist if there's no `{artist}`. A capo or
+ *   time that doesn't parse is ignored rather than failing the song.
+ * - `{start_of_verse}`/`{sov}`, `{start_of_chorus}`/`{soc}`, and
+ *   `{start_of_bridge}`/`{sob}` start a section, with an optional label;
+ *   the matching `{end_of_...}` ends it. Other environments (`tab`,
+ *   `grid`, ...) become verses, their lines kept as written.
+ * - `{chorus}` (or `{chorus: Label}`) repeats the chorus.
+ * - Outside a section block, a `{comment}`/`{c}` line starts a section the
+ *   way a `[Label]` header does in chords-over-lyrics text, and a blank
+ *   line ends one.
+ * - `[G]` chords sit over the lyrics that follow them. Lines starting with
+ *   `#` are comments; other directives are ignored.
+ */
+export function parseChordPro(text: string): Song {
+  const song: Song = { sections: [] };
+  let current: SongSection | null = null;
+  /** Inside an explicit {start_of_...} block: blank lines and comments don't end it. */
+  let inBlock = false;
+  /** Inside a tab/grid/other block whose lines aren't lyrics with chords. */
+  let verbatim = false;
+  let subtitle: string | undefined;
+
+  const startSection = (kind: SectionKind, label: string | undefined): SongSection => {
+    const section: SongSection = { kind, lines: [], ...(label !== undefined ? { label } : {}) };
+    song.sections.push(section);
+    return section;
+  };
+
+  for (const raw of text.split(/\r?\n/)) {
+    const line = expandTabs(raw).trimEnd();
+    const directive = DIRECTIVE_LINE.exec(line);
+
+    if (directive !== null) {
+      const name = directive[1].toLowerCase();
+      const value = directive[2]?.trim() || undefined;
+      if (name.startsWith("end_of_") || /^eo[a-z]$/.test(name)) {
+        current = null;
+        inBlock = verbatim = false;
+      } else if (name in SECTION_DIRECTIVES) {
+        current = startSection(SECTION_DIRECTIVES[name], directiveLabel(value));
+        inBlock = true;
+        verbatim = false;
+      } else if (name.startsWith("start_of_") || /^so[a-z]$/.test(name)) {
+        const env = name.startsWith("start_of_") ? name.slice("start_of_".length) : name;
+        const label = directiveLabel(value) ?? (env === "tab" || env === "sot" ? "Tab" : undefined);
+        current = startSection("verse", label);
+        inBlock = verbatim = true;
+      } else if (name === "chorus") {
+        startSection("chorus", directiveLabel(value));
+        if (!inBlock) current = null;
+      } else if ((name === "title" || name === "t") && value !== undefined) {
+        song.title ??= value;
+      } else if (name === "artist" && value !== undefined) {
+        song.artist = value;
+      } else if ((name === "subtitle" || name === "st") && value !== undefined) {
+        subtitle ??= value;
+      } else if (name === "capo" && value !== undefined) {
+        try {
+          song.capo = parseCapo(value);
+        } catch {
+          // Leave it unset.
+        }
+      } else if (name === "time" && value !== undefined) {
+        try {
+          song.meter = parseMeter(value);
+        } catch {
+          // Leave it unset.
+        }
+      } else if (["comment", "c", "comment_italic", "ci", "comment_box", "cb"].includes(name) && !inBlock) {
+        current = value !== undefined ? startSection(sectionKind(value), value) : null;
+      }
+      continue;
+    }
+
+    if (/^\s*#/.test(line)) continue;
+
+    if (line.trim() === "") {
+      // A blank line right after a heading doesn't end that (still empty) section.
+      if (!inBlock && current !== null && current.lines.length > 0) current = null;
+      continue;
+    }
+
+    if (current === null) current = startSection("verse", undefined);
+    current.lines.push(verbatim ? { lyrics: line, chords: [] } : chordProLine(line));
+  }
+
+  if (song.artist === undefined && subtitle !== undefined) song.artist = subtitle;
+  // An empty chorus is a "repeat the chorus" marker; any other empty section is noise.
+  song.sections = song.sections.filter((s) => s.lines.length > 0 || s.kind === "chorus");
+  return song;
+}
+
+/** Parses chords-over-lyrics text into a {@link Song}. */
+function parseChordsOverLyrics(text: string): Song {
   const song: Song = { sections: [] };
   let current: SongSection | null = null;
   let pending: ChordPlacement[] | null = null;

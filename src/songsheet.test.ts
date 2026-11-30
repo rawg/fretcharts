@@ -5,6 +5,8 @@ import {
   escapeLatex,
   isChordSymbol,
   lineSegments,
+  looksLikeChordPro,
+  parseChordPro,
   parseCapo,
   parseMeter,
   parseSongText,
@@ -108,6 +110,136 @@ describe("parseSongText", () => {
 
   it("handles CRLF line endings", () => {
     expect(parseSongText("G\r\nla\r\n").sections[0].lines).toEqual([{ lyrics: "la", chords: [{ chord: "G", column: 0 }] }]);
+  });
+});
+
+describe("looksLikeChordPro", () => {
+  it.each([
+    "{title: Song}\nwords",
+    "[G]Hello [C]there",
+    "[G] [C] [D]",
+    "words\n  {start_of_chorus}  \nmore",
+  ])("detects %j", (text) => {
+    expect(looksLikeChordPro(text)).toBe(true);
+  });
+
+  it.each([
+    "# Song\n[Verse 1]\nG    C\nHello there",
+    "[A]\nwords",
+    "[Chorus]",
+    "I said [laughs] hello",
+    "",
+  ])("leaves %j as chords over lyrics", (text) => {
+    expect(looksLikeChordPro(text)).toBe(false);
+  });
+});
+
+describe("parseChordPro", () => {
+  it("places inline chords at their columns in the lyrics", () => {
+    const song = parseChordPro("[G]Will the [G7]circle be un[C]broken");
+    expect(song.sections).toEqual([
+      {
+        kind: "verse",
+        lines: [
+          {
+            lyrics: "Will the circle be unbroken",
+            chords: [{ chord: "G", column: 0 }, { chord: "G7", column: 9 }, { chord: "C", column: 21 }],
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("keeps a line of only chords as a chord-only line", () => {
+    const [line] = parseChordPro("[G] [C] [D]").sections[0].lines;
+    expect(line.lyrics).toBe("");
+    expect(line.chords.map((c) => c.chord)).toEqual(["G", "C", "D"]);
+  });
+
+  it("reads metadata directives, case-insensitively and in short forms", () => {
+    const song = parseChordPro("{t: Circle}\n{ARTIST: Carter}\n{capo: 2}\n{time: 3/4}\n{key: G}\nwords");
+    expect(song).toMatchObject({ title: "Circle", artist: "Carter", capo: 2, meter: { beats: 3, unit: 4 } });
+  });
+
+  it("uses the subtitle as the artist only when there's no artist", () => {
+    expect(parseChordPro("{st: Trad.}\nwords").artist).toBe("Trad.");
+    expect(parseChordPro("{st: Trad.}\n{artist: Carter}\nwords").artist).toBe("Carter");
+  });
+
+  it("ignores a capo or time it can't read", () => {
+    const song = parseChordPro("{capo: high}\n{time: 4/4 3/4}\nwords");
+    expect(song.capo).toBeUndefined();
+    expect(song.meter).toBeUndefined();
+  });
+
+  it("reads section blocks, their labels, and blank lines inside them", () => {
+    const song = parseChordPro(
+      [
+        "{start_of_verse: Verse 1}",
+        "[G]one",
+        "",
+        "two",
+        "{end_of_verse}",
+        '{soc label="Refrain"}',
+        "three",
+        "{eoc}",
+        "{start_of_bridge}",
+        "four",
+        "{end_of_bridge}",
+        "{chorus}",
+      ].join("\n"),
+    );
+    expect(song.sections.map((s) => [s.kind, s.label, s.lines.map((l) => l.lyrics)])).toEqual([
+      ["verse", "Verse 1", ["one", "two"]],
+      ["chorus", "Refrain", ["three"]],
+      ["bridge", undefined, ["four"]],
+      ["chorus", undefined, []],
+    ]);
+  });
+
+  it("starts a section at a comment outside a block, and ends one at a blank line", () => {
+    const song = parseChordPro("{c: Verse 2}\none\n\ntwo\n{comment: Chorus}\n{title: T}");
+    expect(song.sections.map((s) => [s.kind, s.label, s.lines.map((l) => l.lyrics)])).toEqual([
+      ["verse", "Verse 2", ["one"]],
+      ["verse", undefined, ["two"]],
+      ["chorus", "Chorus", []],
+    ]);
+  });
+
+  it("keeps a tab block's lines as written", () => {
+    const song = parseChordPro("{start_of_tab}\ne|--[0]--|\n{end_of_tab}");
+    expect(song.sections).toEqual([{ kind: "verse", label: "Tab", lines: [{ lyrics: "e|--[0]--|", chords: [] }] }]);
+  });
+
+  it("skips # comment lines and unknown directives", () => {
+    const song = parseChordPro("# a comment\n{new_page}\n[G]words");
+    expect(song.sections[0].lines).toEqual([{ lyrics: "words", chords: [{ chord: "G", column: 0 }] }]);
+  });
+
+  it("round-trips through songToChordPro", () => {
+    const text = [
+      "{title: Circle}",
+      "{artist: Carter}",
+      "{capo: 2}",
+      "{time: 3/4}",
+      "",
+      "{start_of_verse: Verse 1}",
+      "There are [G]loved ones in the [G7]glory",
+      "[C] [G]",
+      "{end_of_verse}",
+      "",
+      "{start_of_chorus}",
+      "[G]Will the circle be un[C]broken",
+      "{end_of_chorus}",
+      "",
+      "{chorus}",
+      "",
+    ].join("\n");
+    expect(songToChordPro(parseSongText(text))).toBe(text);
+  });
+
+  it("transposes like chords-over-lyrics input", () => {
+    expect(convertSong("[G]Hello [C]there", { format: "chordpro", transpose: 2 })).toBe("{start_of_verse}\n[A]Hello [D]there\n{end_of_verse}\n");
   });
 });
 
