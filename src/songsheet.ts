@@ -14,7 +14,7 @@
  *     ...
  *
  * - `# Title` sets the title (the first one wins). `# Artist: ...`,
- *   `# Capo: 2`, and `# Time: 3/4` (or `# Meter: 3/4`) set the rest of
+ *   `# Key: G`, `# Capo: 2`, and `# Time: 3/4` (or `# Meter: 3/4`) set the rest of
  *   the metadata; a capo or time that doesn't parse is ignored.
  * - `[Label]` on its own line starts a section. Labels starting with
  *   "chorus" or "refrain" make a chorus, "bridge" a bridge, and anything
@@ -43,18 +43,41 @@ export class SongSheetError extends Error {
   }
 }
 
-export type SectionKind = "verse" | "chorus" | "bridge";
+/**
+ * Verses, choruses, and bridges hold lyrics and chords. A "note" section
+ * is a remark between sections ("repeat chorus twice"), one per line. A
+ * "verbatim" section is a block kept exactly as written: a tab, or LilyPond
+ * notation (see {@link SongSection.environment}).
+ */
+export type SectionKind = "verse" | "chorus" | "bridge" | "note" | "verbatim";
 
-/** A chord and the column (0-based, tabs expanded) it sits over. */
+/**
+ * A chord and the column (0-based, tabs expanded) it sits over. A chord
+ * starting with "*" is an annotation, as in ChordPro: text shown where
+ * chords go ("*|" is a measure bar, "*Riff" a cue) that isn't a chord --
+ * see {@link isAnnotation}.
+ */
 export interface ChordPlacement {
   chord: string;
   column: number;
+}
+
+/** True for an annotation ("*|", "*Riff") rather than a chord. */
+export function isAnnotation(chord: string): boolean {
+  return chord.startsWith("*");
+}
+
+/** What a chord or annotation shows: an annotation without its "*". */
+export function chordDisplay(chord: string): string {
+  return isAnnotation(chord) ? chord.slice(1) : chord;
 }
 
 /** One line of a section. A chord-only line has `lyrics: ""`. */
 export interface SongLine {
   lyrics: string;
   chords: ChordPlacement[];
+  /** A remark ("muted through this verse"), not a lyric: `lyrics` is its text and it has no chords. */
+  note?: true;
 }
 
 export interface SongSection {
@@ -62,6 +85,25 @@ export interface SongSection {
   /** The header's text as written, e.g. "Verse 1"; absent for unlabeled sections. */
   label?: string;
   lines: SongLine[];
+  /**
+   * `kind: "verbatim"` only: what the block is, by its ChordPro
+   * environment name -- "tab", "grid", "ly" (LilyPond), "abc", ...
+   */
+  environment?: string;
+}
+
+/**
+ * A chord's fingering, for a chord diagram: ChordPro's `{define}`, the
+ * `songs` package's `\gtab`.
+ */
+export interface ChordDefinition {
+  name: string;
+  /** The fret at the top of the diagram; `frets` count from it (1 = this fret). */
+  baseFret: number;
+  /** One per string, lowest-pitched first: 0 is open, null is muted. */
+  frets: (number | null)[];
+  /** One per string, as `frets`: 0 for no finger. */
+  fingers?: number[];
 }
 
 export interface Meter {
@@ -78,6 +120,10 @@ export interface SongMeta {
 }
 
 export interface Song extends SongMeta {
+  /** As written, e.g. "G" or "F#m". */
+  key?: string;
+  /** Chord diagrams the song defines, in order. */
+  definitions?: ChordDefinition[];
   sections: SongSection[];
 }
 
@@ -185,6 +231,7 @@ const LATEX_WORDS: Record<string, string> = {
   textbackslash: "\\",
   textasciitilde: "~",
   textasciicircum: "^",
+  textbar: "|",
   ldots: "...",
   dots: "...",
 };
@@ -200,12 +247,26 @@ function bracedGroup(text: string, start: number): { content: string; end: numbe
   return null;
 }
 
+/** Unescaped "{" minus unescaped "}" in `text`, ignoring a `%` comment. */
+function braceDepth(text: string): number {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\\") i++;
+    else if (text[i] === "%") break;
+    else if (text[i] === "{") depth++;
+    else if (text[i] === "}") depth--;
+  }
+  return depth;
+}
+
 /**
  * A line of `songs` LaTeX as a {@link SongLine}: `\[G]` chords placed at
  * their columns, `^` taking the next chord from `replay` (the package's
- * "same chord as in the first verse"), escapes undone, `%` comments
- * dropped, `\rep{2}` written "(x2)", and any other command dropped but its
- * braced argument's text kept (`\emph{word}` -> "word").
+ * "same chord as in the first verse"), `|` measure bars as "*|"
+ * annotations, escapes undone, `%` comments
+ * dropped, `\rep{2}` written "(x2)", `\frac{3}{4}` written "3/4", math
+ * delimiters dropped, and any other command dropped but its braced
+ * argument's text kept (`\emph{word}` -> "word").
  */
 function latexLine(line: string, replay: () => string | undefined): SongLine {
   const chords: ChordPlacement[] = [];
@@ -214,10 +275,14 @@ function latexLine(line: string, replay: () => string | undefined): SongLine {
   while (i < line.length) {
     const ch = line[i];
     if (ch === "%") break;
-    if (ch === "{" || ch === "}") {
+    if (ch === "{" || ch === "}" || ch === "$") {
       i++;
     } else if (ch === "~") {
       lyrics += " ";
+      i++;
+    } else if (ch === "|") {
+      // A measure bar, which the package prints over the lyrics like a chord.
+      chords.push({ chord: "*|", column: lyrics.length });
       i++;
     } else if (ch === "^") {
       const chord = replay();
@@ -239,6 +304,8 @@ function latexLine(line: string, replay: () => string | undefined): SongLine {
       i = end + 1;
     } else if (line[i + 1] === "\\") {
       i += 2; // A forced line break: the line ends here anyway.
+    } else if (line[i + 1] === "(" || line[i + 1] === ")") {
+      i += 2; // Inline math delimiters.
     } else if (/[^A-Za-z]/.test(line[i + 1] ?? "")) {
       lyrics += line[i + 1] ?? "";
       i += 2;
@@ -246,11 +313,22 @@ function latexLine(line: string, replay: () => string | undefined): SongLine {
       const name = /^[A-Za-z]+/.exec(line.slice(i + 1))?.[0] ?? "";
       i += 1 + name.length;
       if (line[i] === "*") i++;
+      const groupAt = (at: number) => {
+        while (line[at] === " ") at++;
+        return line[at] === "{" ? bracedGroup(line, at) : null;
+      };
       if (name === "rep") {
-        const group = line[i] === "{" ? bracedGroup(line, i) : null;
+        const group = groupAt(i);
         if (group !== null) {
           lyrics += `${lyrics === "" || lyrics.endsWith(" ") ? "" : " "}(x${group.content.trim()})`;
           i = group.end;
+        }
+      } else if (name === "frac") {
+        const top = groupAt(i);
+        const bottom = top !== null ? groupAt(top.end) : null;
+        if (top !== null && bottom !== null) {
+          lyrics += `${latexText(top.content)}/${latexText(bottom.content)}`;
+          i = bottom.end;
         }
       } else if (name in LATEX_WORDS) {
         lyrics += LATEX_WORDS[name];
@@ -271,6 +349,56 @@ function latexText(text: string): string {
 }
 
 /**
+ * A `\gtab` chord diagram: `[fret:]strings[:fingers]`, e.g.
+ * "X32010:032010" or "3:X13331:013421". Each string is a digit (frets from
+ * the top of the diagram, 0 = open) or X (muted). Null if it doesn't read.
+ */
+function parseGtab(name: string, spec: string): ChordDefinition | null {
+  const parts = spec.split(":").map((p) => p.trim());
+  let baseFret = 1;
+  if (parts.length > 1 && /^\d{1,2}$/.test(parts[0])) baseFret = Math.max(1, Number(parts.shift()));
+  const [strings, fingering] = parts;
+  if (name === "" || strings === undefined || !/^[0-9Xx]+$/.test(strings)) return null;
+  const digits = (text: string) => [...text].map((c) => (/x/i.test(c) ? null : Number(c)));
+  return {
+    name,
+    baseFret,
+    frets: digits(strings),
+    ...(fingering !== undefined && fingering.length === strings.length && /^[0-9Xx]+$/.test(fingering)
+      ? { fingers: digits(fingering).map((f) => f ?? 0) }
+      : {}),
+  };
+}
+
+/**
+ * Song details a note is made of, if that's all it says: "Key of G, 3/4
+ * time", "capo 2, key of D". Null if any part of it is something else.
+ */
+function noteMeta(text: string): { key?: string; capo?: number; meter?: Meter } | null {
+  const meta: { key?: string; capo?: number; meter?: Meter } = {};
+  for (const part of text.split(/[,;]/).map((p) => p.trim().replace(/\.$/, ""))) {
+    let match: RegExpExecArray | null;
+    if ((match = /^(?:in the )?key of ([A-Ga-g][#b]?m?)$/i.exec(part)) !== null) {
+      meta.key = match[1][0].toUpperCase() + match[1].slice(1);
+    } else if ((match = /^capo (\d+)$/i.exec(part)) !== null && Number(match[1]) <= MAX_CAPO) {
+      meta.capo = Number(match[1]);
+    } else if ((match = /^(\d+)\s*\/\s*(\d+)(?: time)?$/i.exec(part)) !== null && Number(match[1]) > 0 && Number(match[2]) > 0) {
+      meta.meter = { beats: Number(match[1]), unit: Number(match[2]) };
+    } else {
+      return null;
+    }
+  }
+  return meta;
+}
+
+/** Common leading whitespace removed from every line. */
+function dedent(lines: string[]): string[] {
+  const indents = lines.filter((l) => l.trim() !== "").map((l) => /^ */.exec(l)![0].length);
+  const cut = indents.length > 0 ? Math.min(...indents) : 0;
+  return lines.map((l) => l.slice(cut));
+}
+
+/**
  * Parses LaTeX for the `songs` package (https://songs.sourceforge.net/)
  * into a {@link Song} -- the format {@link songToLatex} writes. Only the
  * first `\beginsong ... \endsong` is read.
@@ -283,8 +411,15 @@ function latexText(text: string): string {
  *   section labels or bridges.
  * - `\[G]` chords sit over the lyrics after them (`\[B&]` is Bb), and `^`
  *   replays the chord at the same place in the first verse (or chorus).
- * - Lines outside a verse or chorus, `\textnote`/`\musicnote` lines, and
- *   `%` comments are skipped.
+ *   `\transpose{n}` moves every chord after it by n half steps, as the
+ *   package prints them.
+ * - `\musicnote{...}` and `\textnote{...}` are notes, except that one made
+ *   only of the key, capo, and time ("Key of G, 3/4 time") sets those
+ *   instead, and "repeat chorus" repeats the chorus.
+ * - `\gtab{G}{320003}` defines a chord diagram, and
+ *   `\begin{lilypond} ... \end{lilypond}` is kept as a verbatim "ly" block.
+ * - Other lines outside a verse or chorus, and `%` comments, are skipped.
+ *   A command's argument can run over several lines.
  */
 export function parseSongsLatex(text: string): Song {
   const song: Song = { sections: [] };
@@ -296,6 +431,9 @@ export function parseSongsLatex(text: string): Song {
     const chords = current !== null ? firstChords[current.kind] : undefined;
     return chords?.[replayIndex++];
   };
+  // \transpose is cumulative; each chord remembers the amount in force where it was written.
+  let transpose = 0;
+  const transposed: { placement: ChordPlacement; halfSteps: number }[] = [];
 
   const begin = text.search(/\\beginsong(?![A-Za-z])/);
   let body = begin === -1 ? text : text.slice(begin);
@@ -323,20 +461,82 @@ export function parseSongsLatex(text: string): Song {
     }
   }
 
-  for (const raw of body.split(/\r?\n/)) {
-    let line = expandTabs(raw).trimEnd();
+  /** Adds a note: a line of the current section, or a note section of its own between sections. */
+  const addNote = (note: string) => {
+    if (note === "") return;
+    const meta = noteMeta(note);
+    if (meta !== null) {
+      if (meta.key !== undefined) song.key ??= meta.key;
+      if (meta.capo !== undefined) song.capo ??= meta.capo;
+      if (meta.meter !== undefined) song.meter ??= meta.meter;
+      return;
+    }
+    if (current === null && /^repeat (?:the )?chorus$/i.test(note)) {
+      song.sections.push({ kind: "chorus", lines: [] });
+      return;
+    }
+    const line: SongLine = { lyrics: note, chords: [], note: true };
+    if (current !== null) {
+      current.lines.push(line);
+      return;
+    }
+    const last = song.sections[song.sections.length - 1];
+    if (last?.kind === "note") last.lines.push(line);
+    else song.sections.push({ kind: "note", lines: [line] });
+  };
 
-    const capo = /\\capo\s*\{\s*(\d+)\s*\}/.exec(line);
+  const rawLines = body.split(/\r?\n/);
+  for (let n = 0; n < rawLines.length; n++) {
+    let line = expandTabs(rawLines[n]).trimEnd();
+
+    if (/^\s*\\begin\s*\{lilypond\}/.test(line)) {
+      const block: string[] = [];
+      while (++n < rawLines.length && !/\\end\s*\{lilypond\}/.test(rawLines[n])) block.push(expandTabs(rawLines[n]).trimEnd());
+      const resume: SectionKind | undefined = (current as SongSection | null)?.kind;
+      song.sections.push({ kind: "verbatim", environment: "ly", lines: dedent(block).map((lyrics) => ({ lyrics, chords: [] })) });
+      current = resume !== undefined ? { kind: resume, lines: [] } : null;
+      if (current !== null) song.sections.push(current);
+      continue;
+    }
+
+    // A command whose argument runs on: read on until its braces close.
+    if (/\\[A-Za-z]+\*?\s*\{/.test(line)) {
+      while (braceDepth(line) > 0 && n + 1 < rawLines.length) line += " " + expandTabs(rawLines[++n]).trim();
+    }
+
+    // TeX also takes a one-digit argument without braces: "\capo 2", "\meter 3 4".
+    const capo = /^[^%]*?\\capo(?:\s*\{\s*(\d+)\s*\}|\s*(\d))/.exec(line);
     if (capo !== null) {
       try {
-        song.capo = parseCapo(capo[1]);
+        song.capo = parseCapo(capo[1] ?? capo[2]);
       } catch {
         // Leave it unset.
       }
     }
-    const meter = /\\meter\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}/.exec(line);
-    if (meter !== null && Number(meter[1]) > 0 && Number(meter[2]) > 0) {
-      song.meter = { beats: Number(meter[1]), unit: Number(meter[2]) };
+    const meter = /^[^%]*?\\meter\s*(?:\{\s*(\d+)\s*\}|(\d))\s*(?:\{\s*(\d+)\s*\}|(\d))/.exec(line);
+    if (meter !== null) {
+      const beats = Number(meter[1] ?? meter[2]);
+      const unit = Number(meter[3] ?? meter[4]);
+      if (beats > 0 && unit > 0) song.meter = { beats, unit };
+    }
+    const transposeCommand = /^[^%]*?\\transpose\s*\{\s*([+-]?\d+)\s*\}/.exec(line);
+    if (transposeCommand !== null) transpose += Number(transposeCommand[1]);
+
+    for (const gtab of line.matchAll(/\\gtab\s*\{/g)) {
+      if (/%/.test(line.slice(0, gtab.index))) break;
+      const nameGroup = bracedGroup(line, (gtab.index ?? 0) + gtab[0].length - 1);
+      const specAt = nameGroup !== null ? line.indexOf("{", nameGroup.end) : -1;
+      const specGroup = specAt !== -1 && line.slice(nameGroup!.end, specAt).trim() === "" ? bracedGroup(line, specAt) : null;
+      if (nameGroup === null || specGroup === null) continue;
+      const definition = parseGtab(latexText(nameGroup.content.replace(/&/g, "b")), specGroup.content);
+      if (definition !== null) (song.definitions ??= []).push(definition);
+    }
+
+    const note = /^\s*\\(?:musicnote|textnote)\s*\{/.exec(line);
+    if (note !== null) {
+      const group = bracedGroup(line, note[0].length - 1);
+      addNote(latexText(group !== null ? group.content : line.slice(note[0].length)));
+      continue;
     }
 
     const start = /^\s*\\begin(verse|chorus)(?![A-Za-z])\*?/.exec(line);
@@ -349,19 +549,33 @@ export function parseSongsLatex(text: string): Song {
     const stop = /\\end(?:verse|chorus)(?![A-Za-z])/.exec(line);
     if (stop !== null) line = line.slice(0, stop.index);
 
-    if (current !== null && !/^\s*\\(?:textnote|musicnote|capo|meter|transpose)(?![A-Za-z])/.test(line)) {
+    if (current !== null && !/^\s*\\(?:capo|meter|transpose|gtab)(?![A-Za-z])/.test(line)) {
       const parsed = latexLine(line, replay);
       if (parsed.lyrics !== "" || parsed.chords.length > 0) {
         current.lines.push(parsed);
         if (current === song.sections.find((s) => s.kind === current!.kind)) {
-          (firstChords[current.kind] ??= []).push(...parsed.chords.map((c) => c.chord));
+          // Bars aren't chords: ^ replays only the chords.
+          (firstChords[current.kind] ??= []).push(...parsed.chords.filter((c) => !isAnnotation(c.chord)).map((c) => c.chord));
+        }
+        if (transpose % 12 !== 0) {
+          for (const placement of parsed.chords) transposed.push({ placement, halfSteps: transpose });
         }
       }
     }
     if (stop !== null) current = null;
   }
 
-  song.sections = song.sections.filter((s) => s.lines.length > 0);
+  // Spell each transposed chord for the key it lands in, as transposeSong would.
+  const accidentals = new Map<number, Accidental>();
+  for (const { placement, halfSteps } of transposed) {
+    if (!accidentals.has(halfSteps)) accidentals.set(halfSteps, preferredAccidental(song, halfSteps));
+  }
+  for (const { placement, halfSteps } of transposed) {
+    placement.chord = transposeChordSymbol(placement.chord, halfSteps, accidentals.get(halfSteps)!);
+  }
+
+  // An empty chorus is a "repeat the chorus" marker; any other empty section is noise.
+  song.sections = song.sections.filter((s) => s.lines.length > 0 || s.kind === "chorus");
   return song;
 }
 
@@ -383,6 +597,29 @@ export function looksLikeChordPro(text: string): boolean {
     }
   }
   return false;
+}
+
+const COMMENT_DIRECTIVES = new Set(["comment", "c", "comment_italic", "ci", "comment_box", "cb"]);
+
+/** Short forms of the environments that aren't verses, choruses, or bridges. */
+const SHORT_ENVIRONMENTS: Record<string, string> = { sot: "tab", sog: "grid" };
+
+/** A comment that names a section ("Verse 2", "Chorus", "Intro") rather than remarking on one. */
+const SECTION_LABEL =
+  /^(?:verse|chorus|refrain|bridge|pre-?chorus|intro|outro|interlude|instrumental|solo|tag|coda|ending|break)\b[\w\s.#'-]{0,20}:?$/i;
+
+/** `{define: G base-fret 1 frets 3 2 0 0 0 3 fingers 2 1 0 0 0 3}`, or null if it doesn't read. */
+function parseDefine(value: string): ChordDefinition | null {
+  const match = /^(\S+)\s+base-fret\s+(\d+)\s+frets((?:\s+(?:-?\d+|[xXN]))+)(?:\s+fingers((?:\s+(?:\d+|[xXN-]))+))?\s*$/.exec(value.trim());
+  if (match === null) return null;
+  const frets = match[3].trim().split(/\s+/).map((f) => (/^(?:[xXN]|-1)$/.test(f) ? null : Number(f)));
+  const fingers = match[4]?.trim().split(/\s+/).map((f) => (/^\d+$/.test(f) ? Number(f) : 0));
+  return {
+    name: match[1],
+    baseFret: Math.max(1, Number(match[2])),
+    frets,
+    ...(fingers !== undefined && fingers.length === frets.length ? { fingers } : {}),
+  };
 }
 
 const SECTION_DIRECTIVES: Record<string, SectionKind> = {
@@ -429,11 +666,14 @@ function chordProLine(line: string): SongLine {
  * - `{start_of_verse}`/`{sov}`, `{start_of_chorus}`/`{soc}`, and
  *   `{start_of_bridge}`/`{sob}` start a section, with an optional label;
  *   the matching `{end_of_...}` ends it. Other environments (`tab`,
- *   `grid`, ...) become verses, their lines kept as written.
+ *   `grid`, `ly`, ...) are verbatim sections, their lines kept as written.
  * - `{chorus}` (or `{chorus: Label}`) repeats the chorus.
- * - Outside a section block, a `{comment}`/`{c}` line starts a section the
- *   way a `[Label]` header does in chords-over-lyrics text, and a blank
- *   line ends one.
+ * - `{comment}`/`{c}` (and `{ci}`, `{cb}`) is a note. Outside a section
+ *   block, one that reads as a section name ("Verse 2", "Chorus") starts a
+ *   section instead, the way a `[Label]` header does in chords-over-lyrics
+ *   text, and a blank line ends that section.
+ * - `{key}` sets the key and `{define}` a chord diagram (the
+ *   `base-fret ... frets ... fingers ...` form).
  * - `[G]` chords sit over the lyrics that follow them. Lines starting with
  *   `#` are comments; other directives are ignored.
  */
@@ -442,8 +682,6 @@ export function parseChordPro(text: string): Song {
   let current: SongSection | null = null;
   /** Inside an explicit {start_of_...} block: blank lines and comments don't end it. */
   let inBlock = false;
-  /** Inside a tab/grid/other block whose lines aren't lyrics with chords. */
-  let verbatim = false;
   let subtitle: string | undefined;
 
   const startSection = (kind: SectionKind, label: string | undefined): SongSection => {
@@ -461,16 +699,15 @@ export function parseChordPro(text: string): Song {
       const value = directive[2]?.trim() || undefined;
       if (name.startsWith("end_of_") || /^eo[a-z]$/.test(name)) {
         current = null;
-        inBlock = verbatim = false;
+        inBlock = false;
       } else if (name in SECTION_DIRECTIVES) {
         current = startSection(SECTION_DIRECTIVES[name], directiveLabel(value));
         inBlock = true;
-        verbatim = false;
       } else if (name.startsWith("start_of_") || /^so[a-z]$/.test(name)) {
-        const env = name.startsWith("start_of_") ? name.slice("start_of_".length) : name;
-        const label = directiveLabel(value) ?? (env === "tab" || env === "sot" ? "Tab" : undefined);
-        current = startSection("verse", label);
-        inBlock = verbatim = true;
+        const env = name.startsWith("start_of_") ? name.slice("start_of_".length) : SHORT_ENVIRONMENTS[name] ?? name;
+        current = startSection("verbatim", directiveLabel(value));
+        current.environment = env;
+        inBlock = true;
       } else if (name === "chorus") {
         startSection("chorus", directiveLabel(value));
         if (!inBlock) current = null;
@@ -492,8 +729,23 @@ export function parseChordPro(text: string): Song {
         } catch {
           // Leave it unset.
         }
-      } else if (["comment", "c", "comment_italic", "ci", "comment_box", "cb"].includes(name) && !inBlock) {
-        current = value !== undefined ? startSection(sectionKind(value), value) : null;
+      } else if (name === "key" && value !== undefined) {
+        song.key = value;
+      } else if (name === "define" && value !== undefined) {
+        const definition = parseDefine(value);
+        if (definition !== null) (song.definitions ??= []).push(definition);
+      } else if (COMMENT_DIRECTIVES.has(name) && value !== undefined) {
+        if (inBlock && current !== null && current.kind !== "verbatim") {
+          current.lines.push({ lyrics: value, chords: [], note: true });
+        } else if (!inBlock && SECTION_LABEL.test(value)) {
+          // "{c: Verse 2}" heads a section, as "[Verse 2]" does in chords-over-lyrics text.
+          current = startSection(sectionKind(value), value);
+        } else if (!inBlock) {
+          const last = song.sections[song.sections.length - 1];
+          if (current === null && last?.kind === "note") last.lines.push({ lyrics: value, chords: [], note: true });
+          else startSection("note", undefined).lines.push({ lyrics: value, chords: [], note: true });
+          current = null;
+        }
       }
       continue;
     }
@@ -507,7 +759,7 @@ export function parseChordPro(text: string): Song {
     }
 
     if (current === null) current = startSection("verse", undefined);
-    current.lines.push(verbatim ? { lyrics: line, chords: [] } : chordProLine(line));
+    current.lines.push(current.kind === "verbatim" ? { lyrics: line, chords: [] } : chordProLine(line));
   }
 
   if (song.artist === undefined && subtitle !== undefined) song.artist = subtitle;
@@ -517,16 +769,18 @@ export function parseChordPro(text: string): Song {
 }
 
 /**
- * Reads a `# Artist: ...`, `# Capo: 2`, or `# Time: 3/4` header's value
+ * Reads a `# Artist: ...`, `# Key: G`, `# Capo: 2`, or `# Time: 3/4` header's value
  * into `song`. False if `text` (the part after "#") isn't one of those.
  */
 function readHeaderMeta(song: Song, text: string): boolean {
-  const match = /^(artist|capo|time|meter)\s*:\s*(.*)$/i.exec(text.trim());
+  const match = /^(artist|key|capo|time|meter)\s*:\s*(.*)$/i.exec(text.trim());
   if (match === null) return false;
   const [, key, value] = match;
   try {
     if (/^artist$/i.test(key)) {
       if (value !== "") song.artist = value;
+    } else if (/^key$/i.test(key)) {
+      if (value !== "") song.key = value;
     } else if (/^capo$/i.test(key)) {
       song.capo = parseCapo(value);
     } else {
@@ -640,12 +894,12 @@ export function withMeta(song: Song, meta: SongMeta): Song {
 // Chords: listing and transposing
 // ---------------------------------------------------------------------------
 
-/** Every distinct chord in the song, in order of first appearance. */
+/** Every distinct chord in the song, in order of first appearance. Annotations aren't chords. */
 export function songChords(song: Song): string[] {
   const seen = new Set<string>();
   for (const section of song.sections) {
     for (const line of section.lines) {
-      for (const { chord } of line.chords) seen.add(chord);
+      for (const { chord } of line.chords) if (!isAnnotation(chord)) seen.add(chord);
     }
   }
   return [...seen];
@@ -717,8 +971,11 @@ export function transposeSong(song: Song, halfSteps: number, accidental?: Accide
   }
   if (halfSteps % 12 === 0) return song;
   const acc = accidental ?? preferredAccidental(song, halfSteps);
+  // A diagram's fingering doesn't move with the chord names, so the diagrams are dropped.
+  const { definitions: _dropped, ...rest } = song;
   return {
-    ...song,
+    ...rest,
+    ...(song.key !== undefined ? { key: transposeChordSymbol(song.key, halfSteps, acc) } : {}),
     sections: song.sections.map((section) => ({
       ...section,
       lines: section.lines.map((line) => ({
@@ -787,11 +1044,26 @@ const LATEX_SPECIALS: Record<string, string> = {
   "}": "\\}",
   "~": "\\textasciitilde{}",
   "^": "\\textasciicircum{}",
+  // A bare "|" is a measure bar in a song.
+  "|": "\\textbar{}",
 };
 
 /** Escapes LaTeX's special characters in plain text. */
 export function escapeLatex(text: string): string {
-  return text.replace(/[\\&%$#_{}~^]/g, (ch) => LATEX_SPECIALS[ch]);
+  return text.replace(/[\\&%$#_{}~^|]/g, (ch) => LATEX_SPECIALS[ch]);
+}
+
+/** A chord as LaTeX: `\[G]`, or `|` for a measure bar. Another annotation shows as a chord would. */
+function latexChord(chord: string): string {
+  return chord === "*|" ? "|" : `\\[${chordDisplay(chord)}]`;
+}
+
+/** A {@link ChordDefinition} as a `\gtab` spec ("3:X13331:013421"), or null if a fret is past 9. */
+function gtabSpec(definition: ChordDefinition): string | null {
+  if (definition.frets.some((f) => f !== null && f > 9)) return null;
+  const strings = definition.frets.map((f) => (f === null ? "X" : String(f))).join("");
+  const fingers = definition.fingers?.every((f) => f <= 9) ? ":" + definition.fingers.join("") : "";
+  return (definition.baseFret > 1 ? `${definition.baseFret}:` : "") + strings + fingers;
 }
 
 /**
@@ -799,7 +1071,9 @@ export function escapeLatex(text: string): string {
  * `\beginverse`/`\beginchorus` sections and `\[G]` chords. The package has
  * no bridge environment, so bridges are verses; section labels aren't
  * printed. Chord names are left as written -- the package typesets `#`
- * inside `\[...]` as a sharp.
+ * inside `\[...]` as a sharp. The key and notes are `\musicnote`s, chord
+ * diagrams `\gtab`s, and a LilyPond block a `lilypond` environment; any
+ * other verbatim block (a tab) is an unnumbered verse.
  */
 export function songToLatex(song: Song): string {
   const out: string[] = [];
@@ -807,44 +1081,75 @@ export function songToLatex(song: Song): string {
   out.push(song.artist ? `\\beginsong{${title}}[by={${escapeLatex(song.artist)}}]` : `\\beginsong{${title}}`);
   if (song.meter) out.push(`\\meter{${song.meter.beats}}{${song.meter.unit}}`);
   if (song.capo) out.push(`\\capo{${song.capo}}`);
+  if (song.key) out.push(`\\musicnote{Key of ${escapeLatex(song.key)}}`);
+  for (const definition of song.definitions ?? []) {
+    const spec = gtabSpec(definition);
+    if (spec !== null) out.push(`\\gtab{${definition.name}}{${spec}}`);
+  }
 
+  const latexLine = (line: SongLine) =>
+    line.note ? `\\musicnote{${escapeLatex(line.lyrics)}}` : inlineChords(line, latexChord, escapeLatex);
   for (const section of expandRepeatedChoruses(song)) {
-    const env = section.kind === "chorus" ? "chorus" : "verse";
-    out.push(`\\begin${env}`);
-    for (const line of section.lines) {
-      out.push(inlineChords(line, (c) => `\\[${c}]`, escapeLatex));
+    if (section.kind === "note") {
+      for (const line of section.lines) out.push(`\\musicnote{${escapeLatex(line.lyrics)}}`);
+      continue;
     }
+    if (section.kind === "verbatim" && section.environment === "ly") {
+      out.push("\\begin{lilypond}", ...section.lines.map((l) => l.lyrics), "\\end{lilypond}");
+      continue;
+    }
+    const env = section.kind === "chorus" ? "chorus" : "verse";
+    out.push(section.kind === "verbatim" ? "\\beginverse*" : `\\begin${env}`);
+    for (const line of section.lines) out.push(latexLine(line));
     out.push(`\\end${env}`);
   }
   out.push("\\endsong");
   return out.join("\n") + "\n";
 }
 
+/** A {@link ChordDefinition} as a ChordPro `{define}` directive. */
+function defineDirective(definition: ChordDefinition): string {
+  const frets = definition.frets.map((f) => (f === null ? "x" : String(f))).join(" ");
+  const fingers = definition.fingers !== undefined ? ` fingers ${definition.fingers.join(" ")}` : "";
+  return `{define: ${definition.name} base-fret ${definition.baseFret} frets ${frets}${fingers}}`;
+}
+
 /**
- * ChordPro: metadata directives, then `{start_of_verse}` /
+ * ChordPro: metadata directives and `{define}`s, then `{start_of_verse}` /
  * `{start_of_chorus}` / `{start_of_bridge}` blocks (with the header's
  * label, if any) and `[G]` chords. An empty chorus becomes `{chorus}`,
- * ChordPro's own "repeat the chorus" directive.
+ * ChordPro's own "repeat the chorus" directive. Notes are `{comment}`s,
+ * and a verbatim block is its environment (`{start_of_tab}`,
+ * `{start_of_ly}`, ...).
  */
 export function songToChordPro(song: Song): string {
   const out: string[] = [];
   if (song.title) out.push(`{title: ${song.title}}`);
   if (song.artist) out.push(`{artist: ${song.artist}}`);
+  if (song.key) out.push(`{key: ${song.key}}`);
   if (song.capo) out.push(`{capo: ${song.capo}}`);
   if (song.meter) out.push(`{time: ${song.meter.beats}/${song.meter.unit}}`);
+  for (const definition of song.definitions ?? []) out.push(defineDirective(definition));
 
   for (const section of song.sections) {
     if (out.length > 0) out.push("");
+    if (section.kind === "note") {
+      for (const line of section.lines) out.push(`{comment: ${line.lyrics}}`);
+      continue;
+    }
     if (section.lines.length === 0) {
       const plain = section.label === undefined || /^(chorus|refrain)$/i.test(section.label);
       out.push(plain ? "{chorus}" : `{chorus: ${section.label}}`);
       continue;
     }
-    out.push(section.label ? `{start_of_${section.kind}: ${section.label}}` : `{start_of_${section.kind}}`);
+    const env = section.kind === "verbatim" ? (section.environment ?? "tab") : section.kind;
+    out.push(section.label ? `{start_of_${env}: ${section.label}}` : `{start_of_${env}}`);
     for (const line of section.lines) {
-      out.push(inlineChords(line, (c) => `[${c}]`, (t) => t));
+      if (line.note) out.push(`{comment: ${line.lyrics}}`);
+      else if (section.kind === "verbatim") out.push(line.lyrics);
+      else out.push(inlineChords(line, (c) => `[${c}]`, (t) => t));
     }
-    out.push(`{end_of_${section.kind}}`);
+    out.push(`{end_of_${env}}`);
   }
   return out.join("\n") + "\n";
 }
@@ -857,10 +1162,11 @@ export function songToChordPro(song: Song): string {
  * lyrics.
  */
 function chordsOverLyricsLines(line: SongLine): string[] {
+  if (line.note) return [`(${line.lyrics})`];
   let chordLine = "";
   for (const { chord, column } of line.chords) {
     const at = chordLine === "" ? column : Math.max(column, chordLine.length + 1);
-    chordLine = chordLine.padEnd(at) + chord;
+    chordLine = chordLine.padEnd(at) + chordDisplay(chord);
   }
   if (chordLine === "") return [line.lyrics];
   return line.lyrics === "" ? [chordLine] : [chordLine, line.lyrics];
@@ -869,16 +1175,26 @@ function chordsOverLyricsLines(line: SongLine): string[] {
 /**
  * Plain, fixed-width text with chords over the lyrics, as chord sites
  * write songs -- and as {@link parseSongText} reads them back. The title
- * is a `# Title` line, followed by `# Artist:`, `# Capo:`, and `# Time:`
- * lines. Every section gets a `[Label]` header: its own label, else its
- * kind ("Chorus", "Bridge", "Verse", with unlabeled verses numbered when
- * there's more than one). An empty chorus is its header alone, meaning
- * "chorus again".
+ * is a `# Title` line, followed by `# Artist:`, `# Key:`, `# Capo:`, and
+ * `# Time:` lines. Every section gets a `[Label]` header: its own label,
+ * else its kind ("Chorus", "Bridge", "Verse", with unlabeled verses
+ * numbered when there's more than one; "Tab" or "LilyPond" for a verbatim
+ * block). An empty chorus is its header alone, meaning "chorus again".
+ * Notes are "(in parentheses)", the way chord sites write them. Chord
+ * diagrams are left out.
  */
+/** A verbatim block's environment as a heading: "tab" -> "Tab", "ly" -> "LilyPond". */
+export function environmentName(environment: string | undefined): string {
+  const names: Record<string, string> = { tab: "Tab", grid: "Grid", ly: "LilyPond", abc: "ABC", svg: "SVG", textblock: "Text" };
+  if (environment === undefined) return "Tab";
+  return names[environment] ?? environment[0].toUpperCase() + environment.slice(1);
+}
+
 export function songToText(song: Song): string {
   const out: string[] = [];
   if (song.title) out.push(`# ${song.title}`);
   if (song.artist) out.push(`# Artist: ${song.artist}`);
+  if (song.key) out.push(`# Key: ${song.key}`);
   if (song.capo) out.push(`# Capo: ${song.capo}`);
   if (song.meter) out.push(`# Time: ${formatMeter(song.meter)}`);
 
@@ -886,9 +1202,14 @@ export function songToText(song: Song): string {
   let verseNumber = 0;
   for (const section of song.sections) {
     if (out.length > 0) out.push("");
+    if (section.kind === "note") {
+      out.push(...section.lines.map((line) => `(${line.lyrics})`));
+      continue;
+    }
     let label = section.label;
     if (label === undefined) {
       if (section.kind === "verse") label = unlabeledVerses > 1 ? `Verse ${++verseNumber}` : "Verse";
+      else if (section.kind === "verbatim") label = environmentName(section.environment);
       else label = section.kind === "chorus" ? "Chorus" : "Bridge";
     }
     out.push(`[${label}]`);
@@ -909,6 +1230,8 @@ export function songToText(song: Song): string {
 export interface SheetSegment {
   chord?: string;
   text: string;
+  /** A note's text (see {@link SongLine.note}), shown as a remark rather than lyrics. */
+  note?: true;
 }
 
 export interface SheetSection {
@@ -919,12 +1242,15 @@ export interface SheetSection {
    * the way a printed sheet does, instead of the chorus again.
    */
   repeat: boolean;
+  /** `kind: "verbatim"` only: see {@link SongSection.environment}. */
+  environment?: string;
   lines: SheetSegment[][];
 }
 
 export interface SongSheet {
   title?: string;
   artist?: string;
+  key?: string;
   capo?: number;
   /** As written, e.g. "3/4". */
   meter?: string;
@@ -937,6 +1263,7 @@ export interface SongSheet {
  * empty text, as does every chord on a chord-only line.
  */
 export function lineSegments(line: SongLine): SheetSegment[] {
+  if (line.note) return [{ text: line.lyrics, note: true }];
   const segments: SheetSegment[] = [];
   const firstColumn = line.chords.length > 0 ? line.chords[0].column : line.lyrics.length;
   if (firstColumn > 0 && line.lyrics.slice(0, firstColumn) !== "") {
@@ -944,7 +1271,7 @@ export function lineSegments(line: SongLine): SheetSegment[] {
   }
   line.chords.forEach(({ chord, column }, i) => {
     const end = i + 1 < line.chords.length ? line.chords[i + 1].column : undefined;
-    segments.push({ chord, text: line.lyrics.slice(column, end) });
+    segments.push({ chord: chordDisplay(chord), text: line.lyrics.slice(column, end) });
   });
   return segments;
 }
@@ -960,6 +1287,7 @@ export function songSheet(song: Song): SongSheet {
     sections.push({
       kind: section.kind,
       ...(section.label !== undefined ? { label: section.label } : {}),
+      ...(section.environment !== undefined ? { environment: section.environment } : {}),
       repeat,
       lines: section.lines.map(lineSegments),
     });
@@ -967,6 +1295,7 @@ export function songSheet(song: Song): SongSheet {
   return {
     ...(song.title ? { title: song.title } : {}),
     ...(song.artist ? { artist: song.artist } : {}),
+    ...(song.key ? { key: song.key } : {}),
     ...(song.capo ? { capo: song.capo } : {}),
     ...(song.meter ? { meter: formatMeter(song.meter) } : {}),
     sections,

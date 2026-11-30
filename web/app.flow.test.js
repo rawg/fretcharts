@@ -1739,6 +1739,15 @@ describe('web UI: song tab', () => {
     expect(window.document.getElementById('song-source-label').textContent).toBe('ChordPro');
   });
 
+  it('shows the key, notes, and verbatim blocks on the sheet', () => {
+    const window = loadApp();
+    typeSong(window, '{title: T}\n{key: G}\n{c: Pick up in C}\n{sov}\n[G]x\n{eov}\n{sot}\ne|--0--|\n{eot}\n');
+    const sheet = window.document.getElementById('song-sheet');
+    expect(sheet.querySelector('.song-sheet-meta').textContent).toBe('Key of G');
+    expect(sheet.querySelector('.song-sheet-note').textContent).toBe('Pick up in C');
+    expect(sheet.querySelector('.song-sheet-verbatim').textContent).toBe('e|--0--|');
+  });
+
   it('prints the sheet from its own button', () => {
     const window = loadApp();
     let printed = 0;
