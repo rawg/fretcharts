@@ -13,7 +13,9 @@
  *     [Chorus]
  *     ...
  *
- * - `# Title` sets the title (the first one wins).
+ * - `# Title` sets the title (the first one wins). `# Artist: ...`,
+ *   `# Capo: 2`, and `# Time: 3/4` (or `# Meter: 3/4`) set the rest of
+ *   the metadata; a capo or time that doesn't parse is ignored.
  * - `[Label]` on its own line starts a section. Labels starting with
  *   "chorus" or "refrain" make a chorus, "bridge" a bridge, and anything
  *   else ("Verse 2", "Intro", "Outro") a verse. A chorus header with no
@@ -79,9 +81,9 @@ export interface Song extends SongMeta {
   sections: SongSection[];
 }
 
-export type SongFormat = "latex" | "chordpro" | "chords";
+export type SongFormat = "latex" | "chordpro" | "text" | "chords";
 
-export const SONG_FORMATS: readonly SongFormat[] = ["latex", "chordpro", "chords"];
+export const SONG_FORMATS: readonly SongFormat[] = ["latex", "chordpro", "text", "chords"];
 
 const FORMAT_FOR_EXTENSION: Record<string, SongFormat> = {
   ".tex": "latex",
@@ -90,9 +92,10 @@ const FORMAT_FOR_EXTENSION: Record<string, SongFormat> = {
   ".chordpro": "chordpro",
   ".chopro": "chordpro",
   ".crd": "chordpro",
+  ".txt": "text",
 };
 
-/** The format an output path's extension asks for (".tex" -> latex, ".cho" -> chordpro), or undefined. */
+/** The format an output path's extension asks for (".tex" -> latex, ".cho" -> chordpro, ".txt" -> text), or undefined. */
 export function songFormatForPath(outputPath: string | undefined): SongFormat | undefined {
   const match = outputPath !== undefined ? /\.[^./\\]+$/.exec(outputPath) : null;
   return match !== null ? FORMAT_FOR_EXTENSION[match[0].toLowerCase()] : undefined;
@@ -513,6 +516,28 @@ export function parseChordPro(text: string): Song {
   return song;
 }
 
+/**
+ * Reads a `# Artist: ...`, `# Capo: 2`, or `# Time: 3/4` header's value
+ * into `song`. False if `text` (the part after "#") isn't one of those.
+ */
+function readHeaderMeta(song: Song, text: string): boolean {
+  const match = /^(artist|capo|time|meter)\s*:\s*(.*)$/i.exec(text.trim());
+  if (match === null) return false;
+  const [, key, value] = match;
+  try {
+    if (/^artist$/i.test(key)) {
+      if (value !== "") song.artist = value;
+    } else if (/^capo$/i.test(key)) {
+      song.capo = parseCapo(value);
+    } else {
+      song.meter = parseMeter(value);
+    }
+  } catch {
+    // Leave it unset.
+  }
+  return true;
+}
+
 /** Parses chords-over-lyrics text into a {@link Song}. */
 function parseChordsOverLyrics(text: string): Song {
   const song: Song = { sections: [] };
@@ -555,7 +580,9 @@ function parseChordsOverLyrics(text: string): Song {
     const title = /^\s*#\s*(.*)$/.exec(line);
     if (title !== null) {
       flushPending();
-      if (song.title === undefined && title[1].trim() !== "") song.title = title[1].trim();
+      if (!readHeaderMeta(song, title[1]) && song.title === undefined && title[1].trim() !== "") {
+        song.title = title[1].trim();
+      }
       continue;
     }
 
@@ -822,6 +849,54 @@ export function songToChordPro(song: Song): string {
   return out.join("\n") + "\n";
 }
 
+/**
+ * A line as a chord line over its lyrics, the way chord sites write it:
+ * each chord at its column, pushed right just far enough to leave a space
+ * after the one before when they'd collide (as a transposed "Bb" can).
+ * Just the lyrics if the line has no chords, just the chords if it has no
+ * lyrics.
+ */
+function chordsOverLyricsLines(line: SongLine): string[] {
+  let chordLine = "";
+  for (const { chord, column } of line.chords) {
+    const at = chordLine === "" ? column : Math.max(column, chordLine.length + 1);
+    chordLine = chordLine.padEnd(at) + chord;
+  }
+  if (chordLine === "") return [line.lyrics];
+  return line.lyrics === "" ? [chordLine] : [chordLine, line.lyrics];
+}
+
+/**
+ * Plain, fixed-width text with chords over the lyrics, as chord sites
+ * write songs -- and as {@link parseSongText} reads them back. The title
+ * is a `# Title` line, followed by `# Artist:`, `# Capo:`, and `# Time:`
+ * lines. Every section gets a `[Label]` header: its own label, else its
+ * kind ("Chorus", "Bridge", "Verse", with unlabeled verses numbered when
+ * there's more than one). An empty chorus is its header alone, meaning
+ * "chorus again".
+ */
+export function songToText(song: Song): string {
+  const out: string[] = [];
+  if (song.title) out.push(`# ${song.title}`);
+  if (song.artist) out.push(`# Artist: ${song.artist}`);
+  if (song.capo) out.push(`# Capo: ${song.capo}`);
+  if (song.meter) out.push(`# Time: ${formatMeter(song.meter)}`);
+
+  const unlabeledVerses = song.sections.filter((s) => s.kind === "verse" && s.label === undefined).length;
+  let verseNumber = 0;
+  for (const section of song.sections) {
+    if (out.length > 0) out.push("");
+    let label = section.label;
+    if (label === undefined) {
+      if (section.kind === "verse") label = unlabeledVerses > 1 ? `Verse ${++verseNumber}` : "Verse";
+      else label = section.kind === "chorus" ? "Chorus" : "Bridge";
+    }
+    out.push(`[${label}]`);
+    for (const line of section.lines) out.push(...chordsOverLyricsLines(line));
+  }
+  return out.join("\n") + "\n";
+}
+
 // ---------------------------------------------------------------------------
 // Sheet: the song laid out for display (the web UI's preview and print)
 // ---------------------------------------------------------------------------
@@ -906,8 +981,8 @@ export interface ConvertSongOptions extends SongMeta {
 
 /**
  * Parse, apply metadata overrides and transposition, and format, in one
- * step. "chords" lists the song's distinct chords on one line, separated
- * by spaces.
+ * step. "text" is chords over lyrics (see {@link songToText}); "chords"
+ * lists the song's distinct chords on one line, separated by spaces.
  */
 export function convertSong(text: string, options: ConvertSongOptions = {}): string {
   let song = withMeta(parseSongText(text), options);
@@ -917,6 +992,8 @@ export function convertSong(text: string, options: ConvertSongOptions = {}): str
       return songToLatex(song);
     case "chordpro":
       return songToChordPro(song);
+    case "text":
+      return songToText(song);
     case "chords":
       return songChords(song).join(" ") + "\n";
     default:

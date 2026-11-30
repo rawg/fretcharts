@@ -210,7 +210,7 @@ text: |
 - If the text's first line starts with spaces, write `text: |2`, or YAML
   will treat those spaces as indentation.
 - Other fields: `title`, `artist`, `capo`, `meter` (`"3/4"`), `transpose`,
-  `accidentals` (`sharp`/`flat`), `format` (`latex`, `chordpro`), `output`.
+  `accidentals` (`sharp`/`flat`), `format` (`latex`, `chordpro`, `text`), `output`.
 - To validate, convert it instead of rendering a PNG:
   `node dist/cli.js --file <file>.yaml` prints LaTeX. Check that each
   `\[G]` lands on the intended syllable.

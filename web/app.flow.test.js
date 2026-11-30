@@ -1775,6 +1775,19 @@ describe('web UI: song tab', () => {
     expect(window.document.getElementById('song-save').textContent).toBe('Download .cho');
   });
 
+  it('switches to chords-over-lyrics text', () => {
+    const window = loadApp();
+    typeSong(window, SONG);
+    const text = window.document.querySelector('#form-song input[name="songFormat"][value="text"]');
+    text.checked = true;
+    text.dispatchEvent(new window.Event('change', { bubbles: true }));
+    const output = window.document.getElementById('song-output').textContent;
+    expect(output).toMatch(/^# Circle Song\n/);
+    expect(output).toMatch(/\n\[Verse\]\nG +Am\/G +D9\nHello +world +there\n/);
+    expect(window.document.getElementById('song-save').textContent).toBe('Download .txt');
+    expect(window.document.getElementById('song-source-label').textContent).toBe('Text');
+  });
+
   it('shows bad metadata as an error and disables the buttons', () => {
     const window = loadApp();
     typeSong(window, SONG);

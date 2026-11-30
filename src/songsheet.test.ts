@@ -17,6 +17,7 @@ import {
   songSheet,
   songToChordPro,
   songToLatex,
+  songToText,
   transposeChordSymbol,
   transposeSong,
   triadChords,
@@ -468,6 +469,78 @@ describe("songToChordPro", () => {
 
   it("leaves capo 0 out", () => {
     expect(songToChordPro(withMeta(parseSongText("la"), { capo: 0 }))).not.toContain("capo");
+  });
+});
+
+describe("songToText", () => {
+  it("writes chords over lyrics with metadata headers and bracketed sections", () => {
+    const song = withMeta(parseChordPro("{start_of_verse: Verse 1}\nThere are [G]loved ones in the [G7]glory\n{end_of_verse}\n{soc}\n[G]Will the [C]circle\n[D] [G]\n{eoc}\n{chorus}"), {
+      title: "Circle",
+      artist: "Carter",
+      capo: 2,
+      meter: { beats: 3, unit: 4 },
+    });
+    expect(songToText(song)).toBe(
+      [
+        "# Circle",
+        "# Artist: Carter",
+        "# Capo: 2",
+        "# Time: 3/4",
+        "",
+        "[Verse 1]",
+        "          G                 G7",
+        "There are loved ones in the glory",
+        "",
+        "[Chorus]",
+        "G        C",
+        "Will the circle",
+        "D G",
+        "",
+        "[Chorus]",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("names unlabeled sections by kind, numbering verses when there are several", () => {
+    const song = parseSongsLatex("\\beginverse\none\n\\endverse\n\\beginchorus\ntwo\n\\endchorus\n\\beginverse\nthree\n\\endverse");
+    expect(songToText(song)).toBe("[Verse 1]\none\n\n[Chorus]\ntwo\n\n[Verse 2]\nthree\n");
+    expect(songToText(parseSongText("[Bridge]\nx\n\nalone"))).toBe("[Bridge]\nx\n\n[Verse]\nalone\n");
+  });
+
+  it("keeps a space between chords that would run together", () => {
+    const song = transposeSong(parseSongText("A B\nab cd"), 1, "flat");
+    expect(songToText(song)).toBe("[Verse]\nBb C\nab cd\n");
+  });
+
+  it("reads back as the same song", () => {
+    const text = [
+      "# Will the Circle Be Unbroken?",
+      "# Artist: Ada R. Habershon",
+      "# Capo: 2",
+      "# Time: 3/4",
+      "",
+      "[Verse 1]",
+      "G                           G7",
+      "There are loved ones in the glory,",
+      "",
+      "[Chorus]",
+      "G                  G7",
+      "Will the circle be unbroken",
+      "C G",
+      "",
+      "[Chorus]",
+      "",
+    ].join("\n");
+    expect(songToText(parseSongText(text))).toBe(text);
+    expect(parseSongText(text)).toMatchObject({ title: "Will the Circle Be Unbroken?", artist: "Ada R. Habershon", capo: 2, meter: { beats: 3, unit: 4 } });
+  });
+
+  it("ignores a header capo or time it can't read, and keeps other # lines as the title", () => {
+    const song = parseSongText("# Capo: high\n# Time: soon\n# Real Title\nwords");
+    expect(song).toMatchObject({ title: "Real Title" });
+    expect(song.capo).toBeUndefined();
+    expect(song.meter).toBeUndefined();
   });
 });
 

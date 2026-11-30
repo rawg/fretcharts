@@ -57,7 +57,8 @@ describe("type: song documents", () => {
     expect(songFormatForPath("a/song.TEX")).toBe("latex");
     expect(songFormatForPath("song.cho")).toBe("chordpro");
     expect(songFormatForPath("song.chordpro")).toBe("chordpro");
-    expect(songFormatForPath("song.txt")).toBeUndefined();
+    expect(songFormatForPath("song.txt")).toBe("text");
+    expect(songFormatForPath("song.md")).toBeUndefined();
     expect(songFormatForPath(undefined)).toBeUndefined();
   });
 });

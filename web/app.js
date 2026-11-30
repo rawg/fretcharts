@@ -1012,7 +1012,8 @@ function initScaleFinderForm() {
 // chords to the Triads tab, the way Triads hands its CSV to Chord sheet.
 // ---------------------------------------------------------------------------
 
-var SONG_FILE_EXTENSIONS = { latex: '.tex', chordpro: '.cho' };
+var SONG_FILE_EXTENSIONS = { latex: '.tex', chordpro: '.cho', text: '.txt' };
+var SONG_FORMAT_NAMES = { latex: 'LaTeX', chordpro: 'ChordPro', text: 'Text' };
 
 // The most recent successful conversion's data, or null.
 var lastSong = null;
@@ -1064,7 +1065,7 @@ function populateSongForm(fields) {
   $('song-transpose').value = str(fields.transpose);
   $('song-accidentals').value = fields.accidentals === 'sharp' || fields.accidentals === 'flat' ? fields.accidentals : '';
   $('song-text').value = str(fields.text);
-  var format = fields.format === 'chordpro' ? 'chordpro' : 'latex';
+  var format = SONG_FILE_EXTENSIONS.hasOwnProperty(fields.format) ? fields.format : 'latex';
   $('form-song').querySelector('input[name="songFormat"][value="' + format + '"]').checked = true;
   convertSongForm();
 }
@@ -1172,7 +1173,7 @@ function setSongResult(data) {
     renderSongSheet(sheetEl, data.sheet);
     show(sheetEl);
     show($('song-view-bar'));
-    $('song-source-label').textContent = data.format === 'chordpro' ? 'ChordPro' : 'LaTeX';
+    $('song-source-label').textContent = SONG_FORMAT_NAMES[data.format];
   } else {
     sheetEl.innerHTML = '';
     hide(sheetEl);

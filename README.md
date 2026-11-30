@@ -618,10 +618,11 @@ Each note is labeled with its interval from the root, and roots get the
 
 `fretcharts-song` converts a plain-text song, chords written over lyrics,
 into LaTeX for the [`songs`](https://songs.sourceforge.net/) package or into
-[ChordPro](https://www.chordpro.org/). It reads both of those too (see
-[ChordPro input](#chordpro-input) and [LaTeX input](#latex-input)), so it
-can convert between them or transpose either. It can also list the chords a
-song uses.
+[ChordPro](https://www.chordpro.org/), or back into plain text with the
+chords over the lyrics, the fixed-width layout chord sites use. It reads
+ChordPro and LaTeX too (see [ChordPro input](#chordpro-input) and
+[LaTeX input](#latex-input)), so it can convert between any of the three or
+transpose a song in place. It can also list the chords a song uses.
 
 ```text
 # Will the Circle Be Unbroken?
@@ -644,6 +645,7 @@ fretcharts-song circle.txt --format chordpro --transpose 2
 fretcharts-song circle.txt --format chords        # G G7 C
 cat circle.txt | fretcharts-song --meter 3/4      # reads stdin with no file, or "-"
 fretcharts-song circle.txt --output circle.cho    # ChordPro, from the extension
+fretcharts-song circle.cho --format text          # ChordPro back to chords over lyrics
 fretcharts-song circle.txt --output circle.yaml   # a type: song FretCharts file
 ```
 
@@ -668,6 +670,8 @@ its fields.
 How the text is read:
 
 - `# Title` sets the title. The first one wins, and `--title` overrides it.
+  `# Artist: ...`, `# Capo: 2`, and `# Time: 3/4` (or `# Meter:`) lines set
+  the rest of the details. A capo or time that doesn't parse is ignored.
 - `[Label]` on a line of its own starts a section. Labels starting with
   "Chorus" or "Refrain" make a chorus and "Bridge" makes a bridge. Anything
   else ("Verse 2", "Intro") makes a verse. A chorus header with nothing under
@@ -728,9 +732,18 @@ escaped (`&` → `\&`). Chord names are not: the package typesets `#` inside
 `\[...]` as a sharp. ChordPro keeps each header's label, as in
 `{start_of_verse: Verse 2}`.
 
+Text output is the input format written back out: a `# Title` line, then
+`# Artist:`, `# Capo:`, and `# Time:` lines, then each section under a
+`[Label]` header with its chords over its lyrics in a fixed-width layout. A
+section with no label is named for its kind (`[Chorus]`, `[Bridge]`, or
+`[Verse]`, with unlabeled verses numbered when there's more than one). A
+repeated chorus is a `[Chorus]` header with nothing under it. Chords keep
+their columns, except that a chord that would run into the one before it,
+as a transposed `Bb` can, moves right to leave a space.
+
 | Option | Description |
 |---|---|
-| `--format <format>` | `latex`, `chordpro`, or `chords`: the song's distinct chords on one line, in order of first appearance. Default: from `--output`'s extension (`.tex`, `.cho`, `.chordpro`), else a song file's own `format`, else `latex`. |
+| `--format <format>` | `latex`, `chordpro`, `text` (chords over lyrics), or `chords`: the song's distinct chords on one line, in order of first appearance. Default: from `--output`'s extension (`.tex`, `.cho`, `.chordpro`, `.txt`), else a song file's own `format`, else `latex`. |
 | `--title <title>` | Song title. Overrides a `# Title` line. |
 | `--artist <artist>` | Artist or composer. |
 | `--capo <fret>` | Capo fret, 0-24. `0` writes no capo. |
@@ -1021,7 +1034,7 @@ text: |
 | `meter` | Time signature, e.g. `3/4`. |
 | `transpose` | Half steps to move every chord when converting. The text stays as written. |
 | `accidentals` | `sharp` or `flat` for transposed chords. |
-| `format` | `latex` (default), `chordpro`, or `chords`. An output path ending in `.tex` or `.cho` overrides it. |
+| `format` | `latex` (default), `chordpro`, `text`, or `chords`. An output path ending in `.tex`, `.cho`, or `.txt` overrides it. |
 | `output` | Default output path. |
 
 Running one writes text: `fretcharts --file song.yaml` prints LaTeX, and
@@ -1193,9 +1206,10 @@ edit the notes, add brackets, and use FretCharts File or Copy link.
 The Song tab is the web version of [`fretcharts-song`](#song-sheets-fretcharts-song).
 It takes chords over lyrics, [ChordPro](#chordpro-input), or
 [LaTeX](#latex-input), has the same
-title, artist, capo, meter, transpose, and accidentals options, and converts to LaTeX or ChordPro as you type, with no render
-button. **Copy** puts the output on the clipboard, and **Download** saves it
-as `.tex` or `.cho`, named after the title. **FretCharts File** and **Copy
+title, artist, capo, meter, transpose, and accidentals options, and converts
+to LaTeX, ChordPro, or chords-over-lyrics **Text** as you type, with no
+render button. **Copy** puts the output on the clipboard, and **Download**
+saves it as `.tex`, `.cho`, or `.txt`, named after the title. **FretCharts File** and **Copy
 link** save the tab as a [`type: song`](#type-song) file, and opening one
 fills the tab back in. The song's chords are listed
 above the output. **Find triads** sends them to the Triads tab. Slash chords
@@ -1203,7 +1217,7 @@ are reduced to their upper chord (`Am/G` → `Am`). Chords a triad can't play,
 like `D9`, `D7sus4`, and `N.C.`, are left out and listed in a note there.
 The output shows either a formatted **Sheet** (chords over the lyrics in a
 regular font, section labels, and a "Chorus" marker for a repeated chorus)
-or the **LaTeX**/**ChordPro** source. **Print / Save as PDF** prints the
+or the **LaTeX**/**ChordPro**/**Text** source. **Print / Save as PDF** prints the
 sheet whichever is showing, so the browser's print dialog can save it as a
 PDF without installing TeX.
 It isn't one of the `src/api` render routes, since there's no SVG:
