@@ -14,7 +14,7 @@ export { VERSION, compareVersions, isVersion } from "../version";
 // For web/app.js's per-string inputs, so what they produce reads the same
 // as the CLI's and fretcharts-triads' output (e.g. "- - - 5 R 3").
 export { stringCountFor, stringifyPerStringCompact } from "../chartFieldResolver";
-// For web/app.js's Song tab: text in, LaTeX/ChordPro out -- no SVG, so it
+// For web/app.js's Song sheet tab: text in, LaTeX/ChordPro out -- no SVG, so it
 // isn't one of render()'s routes (see ../api/song).
 export { handleSong as convertSong } from "../api/song";
 

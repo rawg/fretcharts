@@ -593,7 +593,7 @@ export function buildDocument(
   if (doc.type === "song") {
     throw new DocumentError(
       "a type: song file is a song sheet, not a chart: it converts to LaTeX or ChordPro text " +
-        "(the Song tab in the web UI, or fretcharts-song / fretcharts --file on the command line)",
+        "(the Song sheet tab in the web UI, or fretcharts-song / fretcharts --file on the command line)",
     );
   }
   const stylesheet = resolveStylesheet(doc, basePath);

@@ -18,25 +18,25 @@
     <button type="button" id="tab-start" class="mode-btn active" role="tab" aria-selected="true" aria-controls="panel-start">Start</button>
     <span class="mode-divider" role="presentation"></span>
     <div class="mode-group" role="none">
-      <span class="mode-group-label" aria-hidden="true">Diagrams</span>
+      <span class="mode-group-label" aria-hidden="true">Draw</span>
       <div class="mode-group-tabs" role="none">
-        <button type="button" id="tab-single" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-single">Chord</button>
-        <button type="button" id="tab-bulk" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-bulk">Chord sheet</button>
-        <button type="button" id="tab-scale" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scale">Scale</button>
-        <button type="button" id="tab-neck" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-neck">Neck</button>
+        <button type="button" id="tab-single" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-single">Chord chart</button>
+        <button type="button" id="tab-bulk" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-bulk">Chord grid</button>
+        <button type="button" id="tab-scale" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scale">Scale box</button>
+        <button type="button" id="tab-neck" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-neck">Fretboard</button>
       </div>
     </div>
     <span class="mode-divider" role="presentation"></span>
     <div class="mode-group" role="none">
-      <span class="mode-group-label" aria-hidden="true">Tools</span>
+      <span class="mode-group-label" aria-hidden="true">Find</span>
       <div class="mode-group-tabs" role="none">
         <button type="button" id="tab-triads" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-triads">Triads</button>
-        <button type="button" id="tab-scalefinder" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scalefinder">Scale finder</button>
-        <button type="button" id="tab-chordfinder" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-chordfinder">Chord finder</button>
-        <button type="button" id="tab-song" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-song">Song</button>
+        <button type="button" id="tab-scalefinder" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scalefinder" aria-label="Find scales">Scales</button>
+        <button type="button" id="tab-chordfinder" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-chordfinder" aria-label="Find voicings">Voicings</button>
       </div>
     </div>
     <span class="mode-divider" role="presentation"></span>
+    <button type="button" id="tab-song" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-song">Song sheet</button>
     <button type="button" id="tab-document" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-document">File</button>
   </nav>
 
@@ -568,7 +568,7 @@
       <div id="triads-result" class="result-box"></div>
       <div id="triads-csv-panel" class="result-extras hidden">
         <div class="result-actions">
-          <button type="button" id="triads-to-bulk" class="btn-secondary" disabled>Send to Chord sheet</button>
+          <button type="button" id="triads-to-bulk" class="btn-secondary" disabled>Send to Chord grid</button>
           <button type="button" id="triads-download" class="btn-secondary" disabled>Download CSV</button>
         </div>
         <details class="advanced">
@@ -810,7 +810,7 @@
       <div id="scalefinder-result" class="result-box"></div>
       <div id="scalefinder-send-panel" class="result-extras hidden">
         <div class="result-actions">
-          <button type="button" id="scalefinder-send" class="btn-secondary" disabled>Send to Scale</button>
+          <button type="button" id="scalefinder-send" class="btn-secondary" disabled>Send to Scale box</button>
         </div>
         <p class="hint">Opens the chart in its own tab, where you can edit the notes, add brackets, save it as a FretCharts file, or copy a link.</p>
       </div>
@@ -930,7 +930,7 @@
       <div id="chordfinder-result" class="result-box"></div>
       <div id="chordfinder-csv-panel" class="result-extras hidden">
         <div class="result-actions">
-          <button type="button" id="chordfinder-to-bulk" class="btn-secondary" disabled>Send to Chord sheet</button>
+          <button type="button" id="chordfinder-to-bulk" class="btn-secondary" disabled>Send to Chord grid</button>
           <button type="button" id="chordfinder-download" class="btn-secondary" disabled>Download CSV</button>
         </div>
         <details class="advanced">
@@ -953,7 +953,7 @@
     <form id="form-neck">
       <fieldset>
         <legend>Neck</legend>
-        <p class="hint fieldset-intro">A horizontal view over a fret range, nut on the left. Same markers as Scale chart.</p>
+        <p class="hint fieldset-intro">A horizontal view over a fret range, nut on the left. Same markers as Scale box.</p>
 
         <div class="field-grid">
           <div class="field">
@@ -1233,20 +1233,21 @@
       <div class="overview-grid">
         <section class="overview-section">
           <h2>Pick a tab</h2>
-          <h3 class="overview-tabs-heading">Diagrams</h3>
+          <h3 class="overview-tabs-heading">Draw</h3>
           <dl class="overview-tabs">
-            <dt>Chord</dt><dd>One chord chart.</dd>
-            <dt>Chord Sheet</dt><dd>A grid of chord charts, one row per chord.</dd>
-            <dt>Scale</dt><dd>A five-fret box with any number of notes per string.</dd>
-            <dt>Neck</dt><dd>A long stretch of the fretboard, drawn sideways.</dd>
+            <dt>Chord chart</dt><dd>One chord chart.</dd>
+            <dt>Chord grid</dt><dd>A grid of chord charts, one row per chord.</dd>
+            <dt>Scale box</dt><dd>A five-fret box with any number of notes per string.</dd>
+            <dt>Fretboard</dt><dd>A long stretch of the fretboard, drawn sideways.</dd>
           </dl>
-          <h3 class="overview-tabs-heading">Tools</h3>
+          <h3 class="overview-tabs-heading">Find</h3>
           <dl class="overview-tabs">
-            <dt>Triads</dt><dd>Find triad voicings for a progression, close together on three strings, and send them to Chord sheet.</dd>
-            <dt>Scale finder</dt><dd>Name a scale and a range of strings and frets, see every note of it there, and send it to Scale or Neck.</dd>
-            <dt>Song</dt><dd>Turn chords written over lyrics into LaTeX or ChordPro, and find triads for its chords.</dd>
+            <dt>Triads</dt><dd>Find triad voicings for a progression, close together on three strings, and send them to Chord grid.</dd>
+            <dt>Scales</dt><dd>Name a scale and a range of strings and frets, see every note of it there, and send it to Scale box or Fretboard.</dd>
+            <dt>Voicings</dt><dd>Name a chord and a range of strings and frets, see every playable voicing of it there, and send them to Chord grid.</dd>
           </dl>
           <dl class="overview-tabs overview-tabs-file">
+            <dt>Song sheet</dt><dd>Turn chords written over lyrics into LaTeX or ChordPro, and find triads for its chords.</dd>
             <dt>File</dt><dd>Open, paste, or edit a FretCharts file directly.</dd>
           </dl>
         </section>

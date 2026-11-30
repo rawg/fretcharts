@@ -1,6 +1,6 @@
 /**
  * /song -- converts a chords-over-lyrics song sheet (see src/songsheet.ts)
- * to LaTeX, ChordPro, or chords-over-lyrics text for the web UI's Song tab. It also returns the song laid out
+ * to LaTeX, ChordPro, or chords-over-lyrics text for the web UI's Song sheet tab. It also returns the song laid out
  * as a sheet (see songSheet) for the tab's printable preview. Unlike the other
  * handlers there's no SVG, so it has its own result type and isn't routed
  * through ./index's `handleRequest` (whose RenderOutput always carries
@@ -53,7 +53,7 @@ export interface SongOutput {
   /** `chords` split for the Triads tab (see triadChords). */
   triadChords: string[];
   skippedTriadChords: string[];
-  /** The song laid out for the Song tab's preview (see songSheet). */
+  /** The song laid out for the Song sheet tab's preview (see songSheet). */
   sheet: SongSheet;
 }
 
