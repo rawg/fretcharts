@@ -2,8 +2,8 @@
  * /scale-finder -- finds a scale's notes within a range of strings and
  * frets (see src/scaleFinder.ts) and draws them: a scale chart when the
  * frets fit one, otherwise a neck diagram. The response adds `scaleFinder`,
- * the chart's fields and markers, so the UI can hand them to the Scale or
- * Neck tab the way Triads hands its CSV to Chord sheet.
+ * the chart's fields and markers, so the UI can hand them to the Scale box or
+ * Fretboard tab the way Triads hands its CSV to Chord grid.
  *
  * Like /triads, `stylesheet` and `defs` are raw text, never paths.
  */

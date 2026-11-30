@@ -1247,7 +1247,7 @@ describe('web UI: scale finder tab', () => {
     });
   }
 
-  it('opens its panel from the Tools group', () => {
+  it('opens its panel from the Find group', () => {
     const window = loadApp();
     window.document.getElementById('tab-scalefinder').click();
     expect(isActive(window, 'panel-scalefinder')).toBe(true);
@@ -1273,7 +1273,7 @@ describe('web UI: scale finder tab', () => {
       body: { scale: 'A minor pentatonic', noteLabels: 'intervals', strings: '1-2', frets: '5-8', format: 'svg' },
     });
     expect(window.document.getElementById('scalefinder-result').innerHTML).toContain('<svg');
-    expect(window.document.getElementById('scalefinder-send').textContent).toBe('Send to Scale');
+    expect(window.document.getElementById('scalefinder-send').textContent).toBe('Send to Scale box');
   });
 
   it('shows errors and keeps Send disabled', async () => {
@@ -1319,7 +1319,7 @@ describe('web UI: scale finder tab', () => {
     await waitFor(function () {
       return !sendBtn.disabled;
     });
-    expect(sendBtn.textContent).toBe('Send to Neck');
+    expect(sendBtn.textContent).toBe('Send to Fretboard');
     sendBtn.click();
 
     expect(isActive(window, 'panel-neck')).toBe(true);
@@ -1355,7 +1355,7 @@ describe('web UI: chord finder tab', () => {
     window.document.getElementById('form-chordfinder').dispatchEvent(new window.Event('submit', { cancelable: true }));
   }
 
-  it('opens its panel from the Tools group', () => {
+  it('opens its panel from the Find group', () => {
     const window = loadApp();
     window.document.getElementById('tab-chordfinder').click();
     expect(isActive(window, 'panel-chordfinder')).toBe(true);
@@ -1409,7 +1409,7 @@ describe('web UI: chord finder tab', () => {
     expect(window.document.getElementById('chordfinder-csv-panel').classList.contains('hidden')).toBe(true);
   });
 
-  it('sends the voicings to the Chord sheet tab', async () => {
+  it('sends the voicings to the Chord grid tab', async () => {
     const window = loadApp();
     useRealEngine(window);
     window.document.getElementById('chordfinder-stylesheet').value = '.root { fill: red; }';
@@ -1427,7 +1427,7 @@ describe('web UI: chord finder tab', () => {
 });
 
 describe('web UI: tab groups', () => {
-  it('groups the diagram tabs apart from the tools, between Start and File', () => {
+  it('groups the Draw tabs apart from the Find tabs, with Song sheet and File last', () => {
     const window = loadApp();
     const doc = window.document;
     const group = (label) =>
@@ -1435,11 +1435,11 @@ describe('web UI: tab groups', () => {
         .find((g) => g.querySelector('.mode-group-label').textContent === label)
         .querySelectorAll('.mode-btn');
     const ids = (nodes) => Array.from(nodes).map((b) => b.id);
-    expect(ids(group('Diagrams'))).toEqual(['tab-single', 'tab-bulk', 'tab-scale', 'tab-neck']);
-    expect(ids(group('Tools'))).toEqual(['tab-triads', 'tab-scalefinder', 'tab-chordfinder', 'tab-song']);
+    expect(ids(group('Draw'))).toEqual(['tab-single', 'tab-bulk', 'tab-scale', 'tab-neck']);
+    expect(ids(group('Find'))).toEqual(['tab-triads', 'tab-scalefinder', 'tab-chordfinder']);
     const all = ids(doc.querySelectorAll('.mode-toggle .mode-btn'));
     expect(all[0]).toBe('tab-start');
-    expect(all[all.length - 1]).toBe('tab-document');
+    expect(all.slice(-2)).toEqual(['tab-song', 'tab-document']);
 
     doc.getElementById('tab-song').click();
     expect(isActive(window, 'panel-song')).toBe(true);
@@ -1981,7 +1981,7 @@ describe('web UI: song FretCharts files', () => {
     '',
   ].join('\n');
 
-  it('loads a type: song file into the Song tab and converts it', async () => {
+  it('loads a type: song file into the Song sheet tab and converts it', async () => {
     const window = loadApp();
     await uploadFile(window, SONG_DOC, 'song.yaml');
     expect(isActive(window, 'panel-song')).toBe(true);
@@ -2016,7 +2016,7 @@ describe('web UI: song FretCharts files', () => {
     expect(downloaded).not.toContain('format:');
   });
 
-  it('shares the song as a link that opens the Song tab', async () => {
+  it('shares the song as a link that opens the Song sheet tab', async () => {
     const window = loadApp();
     await uploadFile(window, SONG_DOC, 'song.yaml');
     const link = await clickShare(window, 'song');

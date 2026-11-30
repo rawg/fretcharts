@@ -150,7 +150,7 @@ body {
   border-bottom-color: var(--color-primary);
 }
 
-/* Separates Start | Diagrams | Tools | File. */
+/* Separates Start | Draw | Find | Song sheet and File. */
 .mode-divider {
   flex: 0 0 auto;
   align-self: stretch;
@@ -159,8 +159,8 @@ body {
   background: var(--color-border);
 }
 
-/* Diagrams (charts you draw) and Tools (finders and converters that feed
-   them), each a labeled run of tabs. Start and File sit on the same
+/* Draw (charts you build by hand) and Find (finders that feed them), each
+   a labeled run of tabs. Start, Song sheet, and File sit on the same
    baseline as the tabs, below the labels. */
 .mode-toggle {
   align-items: flex-end;
@@ -200,7 +200,7 @@ body {
 
 .panel-layout {
   display: grid;
-  /* minmax(0, ...) so wide unwrapped text (the Song tab's output) scrolls
+  /* minmax(0, ...) so wide unwrapped text (the Song sheet tab's output) scrolls
      inside its box instead of widening the page. */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-5);
@@ -544,7 +544,7 @@ input[type="radio"] {
 
 .overview-tabs {
   display: grid;
-  /* A shared minimum keeps the Diagrams, Tools, and File lists aligned. */
+  /* A shared minimum keeps the Draw, Find, and Song sheet/File lists aligned. */
   grid-template-columns: minmax(7.5em, max-content) minmax(0, 1fr);
   gap: var(--spacing-2) var(--spacing-3);
   margin: 0;
@@ -1370,7 +1370,7 @@ button[type="submit"]:disabled {
 }
 
 @media print {
-  /* Only the formatted sheet prints from the Song tab. */
+  /* Only the formatted sheet prints from the Song sheet tab. */
   .song-intro,
   #panel-song .result-actions,
   #song-copy-status,

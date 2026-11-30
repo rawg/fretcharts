@@ -666,7 +666,7 @@ each note's interval.
 | `--output <path>` | `.svg` or `.png` writes the grid. `.csv` writes the bulk-mode CSV. `.yaml`, `.yml`, or `.json` writes a [`type: chords`](#type-chords-bulkseries-inline-csv) FretCharts file. Default: SVG to stdout. |
 
 An open search can find hundreds of voicings. The CLI draws them all; the
-web UI's Chord finder tab draws the first 120 and says how many it found.
+web UI's Voicings tab draws the first 120 and says how many it found.
 
 ## Song sheets (`fretcharts-song`)
 
@@ -1229,7 +1229,7 @@ filesystem to resolve them against) — use inline `stylesheet`/`defs`/`csv`
 fields there, or the CLI's `--file` for full external-file support.
 
 Each form sits beside its rendered result on wide screens (stacked on
-narrow ones). The Scale and Neck tabs also have a collapsible "FretCharts file"
+narrow ones). The Scale box and Fretboard tabs also have a collapsible "FretCharts file"
 panel showing the FretCharts file their current fields would produce, live
 as you edit, with a "Compact notation for notes" checkbox (on by default)
 that also governs the format the "FretCharts File"/"Copy link" buttons on
@@ -1240,18 +1240,19 @@ writes the shift directly into each marker's fret (and First fret/Last
 fret) instead of keeping the originals plus a separate `transpose:` field
 — see [Baking a transposition into notes](#baking-a-transposition-into-notes---bake-transpose)
 above. This is a client-side convenience limited to marker-based notes
-(chord notation isn't handled this way — the Chord/Chord sheet
+(chord notation isn't handled this way — the Chord chart/Chord grid
 tabs' Transpose field always stays a `transpose:` field when downloaded
 from the web UI, even though the CLI's `--bake-transpose` *does* support
 both); a shift that would put a
 marker below the nut leaves notes unbaked with an alert, rather than
 attempting it.
 
-The tabs are grouped as **Start** | *Diagrams*: **Chord**, **Chord sheet**
-(bulk CSV), **Scale**, **Neck** | *Tools*: **Triads**, **Scale finder**,
-**Chord finder**, **Song** | **File** (a raw FretCharts file). Diagrams draw one kind of chart
-from what you type; tools find or convert something and can send their
-results to a diagram tab. The page
+The tabs are grouped as **Start** | *Draw*: **Chord chart**, **Chord grid**
+(bulk CSV), **Scale box** (scale chart), **Fretboard** (neck diagram) | *Find*:
+**Triads**, **Scales**, **Voicings** | **Song sheet**, **File** (a raw
+FretCharts file). Draw tabs build one kind of chart from what you type; Find
+tabs work out the notes from a chord or scale name and can send their results
+to a Draw tab. The page
 reopens whichever tab was used last (remembered in `localStorage`), or Start
 on a first visit; a `#doc=` link opens its own tab instead.
 
@@ -1266,24 +1267,24 @@ broken one fails the test suite.
 The Triads tab is the web version of [`fretcharts-triads`](#finding-triads-fretcharts-triads).
 It has the same chord list and constraints, renders the result as a grid,
 and shows the generated CSV below it. **Download CSV** (shown with the result) saves the CSV.
-**Send to Chord sheet** copies the CSV and the grid/styling options into
-the Chord sheet tab, where its FretCharts File and Copy link buttons and
+**Send to Chord grid** copies the CSV and the grid/styling options into
+the Chord grid tab, where its FretCharts File and Copy link buttons and
 per-chart defaults apply as usual.
 
-The Scale finder tab is the web version of [`fretcharts-scale`](#finding-scales-fretcharts-scale).
+The Scales tab is the web version of [`fretcharts-scale`](#finding-scales-fretcharts-scale).
 It takes the same scale description, strings, frets, tuning, and note
-labels, and draws a scale chart or a neck diagram. **Send to Scale** (or
-**Send to Neck**, for a neck diagram) loads the notes, title, tuning, fret
+labels, and draws a scale chart or a neck diagram. **Send to Scale box** (or
+**Send to Fretboard**, for a neck diagram) loads the notes, title, tuning, fret
 range, and styling into that tab and renders it there. From that tab you can
 edit the notes, add brackets, and use FretCharts File or Copy link.
 
-The Chord finder tab is the web version of [`fretcharts-chord`](#finding-chords-fretcharts-chord).
+The Voicings tab is the web version of [`fretcharts-chord`](#finding-chords-fretcharts-chord).
 It takes the same chord, strings, frets, tuning, and constraints, and draws
 up to 120 voicings as a grid with the generated CSV below it. Like Triads,
-**Download CSV** saves the CSV and **Send to Chord sheet** loads it into the
-Chord sheet tab.
+**Download CSV** saves the CSV and **Send to Chord grid** loads it into the
+Chord grid tab.
 
-The Song tab is the web version of [`fretcharts-song`](#song-sheets-fretcharts-song).
+The Song sheet tab is the web version of [`fretcharts-song`](#song-sheets-fretcharts-song).
 It takes chords over lyrics, [ChordPro](#chordpro-input), or
 [LaTeX](#latex-input), has the same
 title, artist, capo, meter, transpose, and accidentals options, and converts
@@ -1304,7 +1305,7 @@ It isn't one of the `src/api` render routes, since there's no SVG:
 `src/api/song.ts` returns the text, and the engine exposes it as
 `convertSong`.
 
-The Neck and File tabs also show an amber warning box
+The Fretboard and File tabs also show an amber warning box
 above the rendered result when the render produces
 warnings (currently just the fret-range auto-expansion described
 in [Neck diagrams](#neck-diagrams) above).
@@ -1340,7 +1341,7 @@ result (the Start tab has its own, beside the examples). Printing — by
 button or the browser's own Print command — includes only the active tab's
 result: the header, tabs, form, and buttons are left out, and the page
 switches to a white background whatever the screen theme. The print
-dialog's "Save as PDF" covers PDF export. A grid (Chord sheet, Triads, or
+dialog's "Save as PDF" covers PDF export. A grid (Chord grid, Triads, or
 a `type: chords` file) is one composite SVG on screen, which a browser
 can't split across pages, so `/bulk`, `/triads`, and `/document` also
 return each chart on its own (`grid` in the result); the page lays those
@@ -1410,5 +1411,5 @@ seconds.
 | `src/scaleCli.ts` | `fretcharts-scale` entry point. |
 | `src/chordFinder.ts` | Chord finder: every voicing of a chord within a string/fret box that one hand can play (four fingers, the thumb on the low string, at most one barre), written as a bulk-mode CSV or a `type: chords` FretCharts file. I/O-free. |
 | `src/chordCli.ts` | `fretcharts-chord` entry point. |
-| `src/api/` | The web UI's request handlers (`/chart`, `/bulk`, `/neck`, `/document`, `/triads`, `/scale-finder`, `/chord-finder`): validate a form's JSON-shaped request and return SVG plus any warnings/CSV, or the Scale finder's chart fields. `song.ts` is the Song tab's text-only converter. |
+| `src/api/` | The web UI's request handlers (`/chart`, `/bulk`, `/neck`, `/document`, `/triads`, `/scale-finder`, `/chord-finder`): validate a form's JSON-shaped request and return SVG plus any warnings/CSV, or the Scales tab's chart fields. `song.ts` is the Song sheet tab's text-only converter. |
 | `src/browser/engine.ts` | Browser entry point (bundled to `web/engine.js` by `scripts/build-web.mjs`): calls `src/api` and rasterizes PNGs on a `<canvas>`. |

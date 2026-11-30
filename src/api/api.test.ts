@@ -522,10 +522,10 @@ describe("/neck", () => {
 });
 
 describe("/document", () => {
-  it("points a type: song file at the Song tab", () => {
+  it("points a type: song file at the Song sheet tab", () => {
     const { statusCode, json } = call("/document", { document: "type: song\ntext: |\n  G\n  la\n" });
     expect(statusCode).toBe(400);
-    expect(json.error).toMatch(/Open it in the Song tab/);
+    expect(json.error).toMatch(/Open it in the Song sheet tab/);
   });
 
   it("renders a file from a newer version as a best effort, with warnings", () => {

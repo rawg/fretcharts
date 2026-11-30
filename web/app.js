@@ -394,7 +394,7 @@ function renderResult(resultEl, data) {
 // Printing
 //
 // Printing shows only the active tab's result (see the print rules in
-// styles.css). A grid render -- Chord sheet, Triads, or a type: chords
+// styles.css). A grid render -- Chord grid, Triads, or a type: chords
 // file -- is one composite SVG on screen, which a browser can't split
 // across pages, so it also gets a print-only copy built from the charts
 // one by one (data.grid, see src/api/result.ts): one row of cells per
@@ -917,7 +917,7 @@ function initTriadsForm() {
 // Posts a scale and the strings/frets to search to /scale-finder, which
 // draws every matching note -- as a scale chart when the frets fit one,
 // otherwise a neck diagram -- and returns the chart's fields alongside.
-// "Send to Scale" / "Send to Neck" loads those into that tab and renders
+// "Send to Scale box" / "Send to Fretboard" loads those into that tab and renders
 // it there, where the marker rows, brackets, FretCharts File, and Copy
 // link all apply, so this tab doesn't duplicate them.
 // ---------------------------------------------------------------------------
@@ -943,7 +943,7 @@ function setScaleFinderResult(fields) {
   var sendBtn = $('scalefinder-send');
   sendBtn.disabled = !fields;
   if (fields) {
-    sendBtn.textContent = fields.chart === 'neck' ? 'Send to Neck' : 'Send to Scale';
+    sendBtn.textContent = fields.chart === 'neck' ? 'Send to Fretboard' : 'Send to Scale box';
     show($('scalefinder-send-panel'));
   } else {
     hide($('scalefinder-send-panel'));
@@ -1009,7 +1009,7 @@ function initScaleFinderForm() {
 // Posts a chord and the strings/frets to search to /chord-finder, which
 // returns every playable voicing as a grid plus the bulk-mode CSV it was
 // rendered from. Like Triads, the CSV can be downloaded or sent to the
-// Chord sheet tab, where FretCharts File and Copy link apply to it.
+// Chord grid tab, where FretCharts File and Copy link apply to it.
 // ---------------------------------------------------------------------------
 
 // The most recent successful /chord-finder response's CSV, or null.
@@ -1094,7 +1094,7 @@ function initChordFinderForm() {
 // a formatted preview that prints (or saves as a PDF) on its own,
 // converted on every edit -- the engine's convertSong is synchronous and
 // cheap, and there's no SVG to render. "Find triads" hands the song's
-// chords to the Triads tab, the way Triads hands its CSV to Chord sheet.
+// chords to the Triads tab, the way Triads hands its CSV to Chord grid.
 // ---------------------------------------------------------------------------
 
 var SONG_FILE_EXTENSIONS = { latex: '.tex', chordpro: '.cho', text: '.txt' };
@@ -1119,7 +1119,7 @@ function buildSongFields() {
   return body;
 }
 
-// The Song tab's fields as a type: song FretCharts file's fields (see
+// The Song sheet tab's fields as a type: song FretCharts file's fields (see
 // src/document.ts's SongDocument): capo and transpose as numbers, format
 // only when it isn't the default, and line-end spaces trimmed from the
 // text, as fretcharts-song does when it writes one.
@@ -2375,7 +2375,7 @@ function buildGalleryCard(example) {
 }
 
 // A type: song example has no SVG: its converted text is shown instead,
-// through the same convertSong the Song tab uses.
+// through the same convertSong the Song sheet tab uses.
 function renderSongGalleryCard(card) {
   var result;
   try {
