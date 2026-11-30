@@ -17,13 +17,24 @@
   <nav class="mode-toggle" role="tablist" aria-label="Rendering mode">
     <button type="button" id="tab-start" class="mode-btn active" role="tab" aria-selected="true" aria-controls="panel-start">Start</button>
     <span class="mode-divider" role="presentation"></span>
-    <button type="button" id="tab-single" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-single">Chord</button>
-    <button type="button" id="tab-bulk" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-bulk">Chord sheet</button>
-    <button type="button" id="tab-triads" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-triads">Triads</button>
-    <button type="button" id="tab-scale" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scale">Scale</button>
-    <button type="button" id="tab-scalefinder" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scalefinder">Scale finder</button>
-    <button type="button" id="tab-neck" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-neck">Neck</button>
-    <button type="button" id="tab-song" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-song">Song</button>
+    <div class="mode-group" role="none">
+      <span class="mode-group-label" aria-hidden="true">Diagrams</span>
+      <div class="mode-group-tabs" role="none">
+        <button type="button" id="tab-single" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-single">Chord</button>
+        <button type="button" id="tab-bulk" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-bulk">Chord sheet</button>
+        <button type="button" id="tab-scale" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scale">Scale</button>
+        <button type="button" id="tab-neck" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-neck">Neck</button>
+      </div>
+    </div>
+    <span class="mode-divider" role="presentation"></span>
+    <div class="mode-group" role="none">
+      <span class="mode-group-label" aria-hidden="true">Tools</span>
+      <div class="mode-group-tabs" role="none">
+        <button type="button" id="tab-triads" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-triads">Triads</button>
+        <button type="button" id="tab-scalefinder" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scalefinder">Scale finder</button>
+        <button type="button" id="tab-song" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-song">Song</button>
+      </div>
+    </div>
     <span class="mode-divider" role="presentation"></span>
     <button type="button" id="tab-document" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-document">File</button>
   </nav>
@@ -1076,14 +1087,20 @@
       <div class="overview-grid">
         <section class="overview-section">
           <h2>Pick a tab</h2>
+          <h3 class="overview-tabs-heading">Diagrams</h3>
           <dl class="overview-tabs">
             <dt>Chord</dt><dd>One chord chart.</dd>
             <dt>Chord Sheet</dt><dd>A grid of chord charts, one row per chord.</dd>
-            <dt>Triads</dt><dd>Find triad voicings for a progression, close together on three strings.</dd>
             <dt>Scale</dt><dd>A five-fret box with any number of notes per string.</dd>
-            <dt>Scale finder</dt><dd>Name a scale and a range of strings and frets, and see every note of it there.</dd>
             <dt>Neck</dt><dd>A long stretch of the fretboard, drawn sideways.</dd>
+          </dl>
+          <h3 class="overview-tabs-heading">Tools</h3>
+          <dl class="overview-tabs">
+            <dt>Triads</dt><dd>Find triad voicings for a progression, close together on three strings, and send them to Chord sheet.</dd>
+            <dt>Scale finder</dt><dd>Name a scale and a range of strings and frets, see every note of it there, and send it to Scale or Neck.</dd>
             <dt>Song</dt><dd>Turn chords written over lyrics into LaTeX or ChordPro, and find triads for its chords.</dd>
+          </dl>
+          <dl class="overview-tabs overview-tabs-file">
             <dt>File</dt><dd>Open, paste, or edit a FretCharts file directly.</dd>
           </dl>
         </section>
