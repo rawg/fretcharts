@@ -1235,8 +1235,11 @@ npm run build:web # esbuild bundle of src/browser/engine.ts -> web/engine.js
 
 `package.json`'s `version` is the one source of the running version:
 `--version` prints it, and it's what gets stamped into written FretCharts
-files. Bump it and tag in one step with `npm version <x.y.z>` (or
-`npm version <x.y.z>-rc.1` for a prerelease), then push the tag. The
+files. Release with `scripts/release.sh <patch|minor|major|x.y.z>` (or
+`x.y.z-rc.1` for a prerelease) from an up-to-date `main`: it runs the
+typecheck, tests, and web build, bumps `package.json` and tags in one
+commit (`npm version`), pushes both, and waits for the release workflow.
+`--no-wait` skips the wait, `--skip-checks` the local checks. The
 release workflow refuses a tag that doesn't match `package.json`. A
 prerelease sorts before its release, so a file written by `0.2.0-rc.1`
 renders without a warning on `0.2.0`.
