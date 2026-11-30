@@ -55,3 +55,18 @@ describe("parseKeyRoot", () => {
     expect(() => parseKeyRoot("x")).toThrow(ChordSymbolError);
   });
 });
+
+describe("chordTones", () => {
+  const all = (s: string) => parseChordSymbol(s).chordTones.map((t) => t.label);
+
+  it("keeps every tone of four-note chords", () => {
+    expect(all("A7")).toEqual(["R", "3", "5", "b7"]);
+    expect(all("Bm7b5")).toEqual(["R", "b3", "b5", "b7"]);
+    expect(all("Cdim7")).toEqual(["R", "b3", "b5", "bb7"]);
+    expect(all("Cadd9")).toEqual(["R", "9", "3", "5"]);
+  });
+
+  it("matches the triad for three-note chords", () => {
+    expect(all("Gsus4")).toEqual(["R", "4", "5"]);
+  });
+});

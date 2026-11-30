@@ -64,7 +64,7 @@ xx0212   -> ...
 - a digit or two — fretted at that fret
 
 Two-digit frets (10 and above) are written inline with no separator and are
-resolved unambiguously as long as the fretted notes span 5 frets or fewer
+resolved unambiguously as long as the fretted notes span 8 frets or fewer
 (the default). If you need to bypass that — a wider span, or just to avoid
 thinking about it — separate tokens with spaces, dashes, or dots instead:
 
@@ -369,7 +369,7 @@ rather than the leftmost column.
 | `chord-tuning-label`, `chord-tuning-label-string-N` | An open-pitch label above the glyphs. |
 | `chord-fret-label`, `chord-fret-label-N` | A fret-number label to the right of the grid's 1st, 3rd, or (when shown) 5th row -- `N` is that row position (1/3/5), regardless of whether the chart starts at the nut. Non-optional in chord-notation mode (single chord/bulk); in scale-chart mode, opt out with `--no-label-frets`. Compact/scale-chart charts only -- see `chord-neck-fret-label` below for the neck-diagram equivalent. |
 | `chord-title` | The chart's title text. |
-| `chord-fret-marker`, `chord-fret-marker-single`/`chord-fret-marker-double` | A neck-inlay-style position marker dot, light grey by default. One at frets 3/5/7/9/15/17/19/21 (centered between strings 3-4) whenever that fret is in the visible grid; two at fret 12 (between strings 4-5 and strings 2-3). Not tied to any string, so no `-string-N` variant. Behind everything except the background/neck. |
+| `chord-fret-marker`, `chord-fret-marker-single`/`chord-fret-marker-double` | A neck-inlay-style position marker dot, light grey by default. One at frets 3/5/7/9/15/17/19/21, centered on the neck (between strings 3-4 on a guitar, 2-3 on a mandolin, on the middle string for an odd count) whenever that fret is in the visible grid; two at fret 12, one string-gap either side of center (between strings 4-5 and strings 2-3 on a guitar). Not tied to any string, so no `-string-N` variant. Behind everything except the background/neck. |
 | `chord-chart-background` | A full-canvas rect behind everything, transparent (`fill="none"`) by default. Style it to set the chart's overall background color, including the margins around the grid. |
 | `chord-neck` | A rect covering just the fretted grid area -- between the outer strings and outer frets, not the margins where the title/glyphs/labels sit. Transparent (`fill="none"`) by default, styleable independently of `chord-chart-background`, e.g. for a distinct fretboard color/texture. Same class name in both compact charts and neck diagrams, so one stylesheet restyles the fretboard fill consistently across both. |
 | `chord-bracket`, `chord-bracket-level-N` | Scale charts and neck diagrams (`--brackets`): a fret-range bracket's line (a `<path>` with `fill="none"` -- restyle with `stroke`) -- `N` is its stacking row/column, 0 nearest the fretboard. Same classes on both chart types, so one stylesheet covers both. Also carries the bracket's own `className`, if any. See [Fret-range brackets](#fret-range-brackets). |
@@ -613,6 +613,60 @@ Each note is labeled with its interval from the root, and roots get the
 | `--note-labels <kind>` | `intervals` (the default: `R`, `b3`, `5`, ...), `notes` (`A`, `C`, `D`, ...), or `none`. |
 | `--label <text>` / `--no-label` | The chart's title. Default: the scale's name, e.g. "A minor pentatonic". |
 | `--output <path>` | `.svg` or `.png` writes the chart. `.yaml`, `.yml`, or `.json` writes a [`type: scale`](#type-scale) or [`type: neck`](#type-neck) FretCharts file, which you can edit and render with `fretcharts --file`. Default: SVG to stdout. |
+
+## Finding chords (`fretcharts-chord`)
+
+`fretcharts-chord` finds every playable voicing of a chord within a range of
+strings and frets, and draws them as a [bulk mode](#bulk-mode) grid:
+
+```bash
+fretcharts-chord C --frets 0-3 --output c-open.svg
+fretcharts-chord A7 --min-fretted 6 --adjacent --output a7-chops.png   # chop chords
+fretcharts-chord Dm7 --strings 1-4 --frets 5-10 --root-bass
+fretcharts-chord D --tuning DADGBE --output d.csv                     # the CSV only
+```
+
+The chord is a symbol with the same qualities as
+[`fretcharts-triads`](#finding-triads-fretcharts-triads). Unlike the triad
+finder, nothing is dropped: every voicing of `A7` plays A, C#, E, and G, and
+no other notes. Any chord tone can be in the bass unless you pass
+`--root-bass`. Strings outside `--strings` are muted.
+
+**Playable** means one hand can fret it:
+
+- The fretted notes (open strings don't count) fit within `--max-span` frets.
+- Four fingers fret up to four notes. The thumb can fret a fifth, but only
+  on the lowest string, and no higher up the neck than any finger.
+- More fretted notes than that need a **barre**: one finger across adjacent
+  strings at one fret, covering every note at that fret. Every string under
+  it must be fretted at or above the barre, so an open or muted string
+  can't sit under one. Only **one** barre is allowed, so the notes it
+  doesn't cover must fit the remaining three fingers (plus the thumb).
+
+**Chop chords.** Set `--min-fretted` to the number of strings (6 on a
+guitar) and every voicing is fully fretted, so it can be muted by relaxing
+the hand. Add `--adjacent` to rule out muted strings inside the chord.
+
+Voicings are listed up the neck: by their lowest fretted note, then by the
+number of strings. The CSV's `root` column marks every string carrying the
+root, which works with a `.root` stylesheet rule, and `string-labels` shows
+each note's interval.
+
+| Option | Description |
+|---|---|
+| `--strings <range>` | Strings to search, e.g. `"1-4"` (1 = highest). Default: all. |
+| `--frets <range>` | Frets to search, e.g. `"5-8"`. `0` allows open strings. Default `0-12`; up to fret 24. |
+| `--max-span <frets>` | Largest inclusive fret span of the fretted notes, up to `8` (the most a chord chart can show). Default `4`; mandolin voicings often need `6`. |
+| `--adjacent` | Sounding strings must be adjacent: no muted string between the lowest and highest. |
+| `--min-fretted <count>` | At least this many fretted (not open) notes. Default `0`. |
+| `--root-bass` | The lowest note must be the root. |
+| `--tuning <notation>` | Same as `fretcharts --tuning`. Also written to the CSV as a `tuning` column. |
+| `--label <text>` / `--no-label` | The grid's title. Default: the chord symbol. |
+| `--columns <count>` | Charts per row. Default `6`. |
+| `--output <path>` | `.svg` or `.png` writes the grid. `.csv` writes the bulk-mode CSV. `.yaml`, `.yml`, or `.json` writes a [`type: chords`](#type-chords-bulkseries-inline-csv) FretCharts file. Default: SVG to stdout. |
+
+An open search can find hundreds of voicings. The CLI draws them all; the
+web UI's Chord finder tab draws the first 120 and says how many it found.
 
 ## Song sheets (`fretcharts-song`)
 
@@ -1195,7 +1249,7 @@ attempting it.
 
 The tabs are grouped as **Start** | *Diagrams*: **Chord**, **Chord sheet**
 (bulk CSV), **Scale**, **Neck** | *Tools*: **Triads**, **Scale finder**,
-**Song** | **File** (a raw FretCharts file). Diagrams draw one kind of chart
+**Chord finder**, **Song** | **File** (a raw FretCharts file). Diagrams draw one kind of chart
 from what you type; tools find or convert something and can send their
 results to a diagram tab. The page
 reopens whichever tab was used last (remembered in `localStorage`), or Start
@@ -1222,6 +1276,12 @@ labels, and draws a scale chart or a neck diagram. **Send to Scale** (or
 **Send to Neck**, for a neck diagram) loads the notes, title, tuning, fret
 range, and styling into that tab and renders it there. From that tab you can
 edit the notes, add brackets, and use FretCharts File or Copy link.
+
+The Chord finder tab is the web version of [`fretcharts-chord`](#finding-chords-fretcharts-chord).
+It takes the same chord, strings, frets, tuning, and constraints, and draws
+up to 120 voicings as a grid with the generated CSV below it. Like Triads,
+**Download CSV** saves the CSV and **Send to Chord sheet** loads it into the
+Chord sheet tab.
 
 The Song tab is the web version of [`fretcharts-song`](#song-sheets-fretcharts-song).
 It takes chords over lyrics, [ChordPro](#chordpro-input), or
@@ -1348,5 +1408,7 @@ seconds.
 | `src/songCli.ts` | `fretcharts-song` entry point. |
 | `src/scaleFinder.ts` | Scale finder: parses a scale name or note list, spells it, finds its notes within a string/fret box, and writes the result as a `type: scale` or `type: neck` FretCharts file. I/O-free. |
 | `src/scaleCli.ts` | `fretcharts-scale` entry point. |
-| `src/api/` | The web UI's request handlers (`/chart`, `/bulk`, `/neck`, `/document`, `/triads`, `/scale-finder`): validate a form's JSON-shaped request and return SVG plus any warnings/CSV, or the Scale finder's chart fields. `song.ts` is the Song tab's text-only converter. |
+| `src/chordFinder.ts` | Chord finder: every voicing of a chord within a string/fret box that one hand can play (four fingers, the thumb on the low string, at most one barre), written as a bulk-mode CSV or a `type: chords` FretCharts file. I/O-free. |
+| `src/chordCli.ts` | `fretcharts-chord` entry point. |
+| `src/api/` | The web UI's request handlers (`/chart`, `/bulk`, `/neck`, `/document`, `/triads`, `/scale-finder`, `/chord-finder`): validate a form's JSON-shaped request and return SVG plus any warnings/CSV, or the Scale finder's chart fields. `song.ts` is the Song tab's text-only converter. |
 | `src/browser/engine.ts` | Browser entry point (bundled to `web/engine.js` by `scripts/build-web.mjs`): calls `src/api` and rasterizes PNGs on a `<canvas>`. |

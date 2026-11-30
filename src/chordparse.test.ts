@@ -90,3 +90,26 @@ describe("exhaustive uniqueness over every legal 6-string chord (maxSpan 5)", ()
     },
   );
 });
+
+describe("exhaustive uniqueness over every legal 4-string chord (maxSpan 8, the default)", () => {
+  it("produces exactly one reading for every packed chord", () => {
+    const values: (number | null)[] = [null];
+    for (let f = 0; f <= 24; f++) values.push(f);
+    let collisions = 0;
+    const chord: Chord = new Array(4).fill(null);
+    const enumerate = (depth: number): void => {
+      if (depth === 4) {
+        if (!__internal.spanOk(chord, 8)) return;
+        const readings = __internal.tokenizations(formatChord(chord, ""), 4, 24).filter((c) => __internal.spanOk(c, 8));
+        if (readings.length !== 1) collisions += 1;
+        return;
+      }
+      for (const v of values) {
+        chord[depth] = v;
+        enumerate(depth + 1);
+      }
+    };
+    enumerate(0);
+    expect(collisions).toBe(0);
+  });
+});

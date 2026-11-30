@@ -60,7 +60,7 @@ export async function svgToPngUrl(svg: string): Promise<string> {
 
 /**
  * Renders a request for `route` (/chart, /bulk, /neck, /document,
- * /triads, or /scale-finder -- see ../api) and, when `body.format` is "png", rasterizes the
+ * /triads, /scale-finder, or /chord-finder -- see ../api) and, when `body.format` is "png", rasterizes the
  * result. Always resolves, never rejects: failures come back as
  * `{ ok: false, error }` with a message fit for display.
  */

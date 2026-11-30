@@ -32,6 +32,7 @@
       <div class="mode-group-tabs" role="none">
         <button type="button" id="tab-triads" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-triads">Triads</button>
         <button type="button" id="tab-scalefinder" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-scalefinder">Scale finder</button>
+        <button type="button" id="tab-chordfinder" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-chordfinder">Chord finder</button>
         <button type="button" id="tab-song" class="mode-btn" role="tab" aria-selected="false" aria-controls="panel-song">Song</button>
       </div>
     </div>
@@ -812,6 +813,130 @@
           <button type="button" id="scalefinder-send" class="btn-secondary" disabled>Send to Scale</button>
         </div>
         <p class="hint">Opens the chart in its own tab, where you can edit the notes, add brackets, save it as a FretCharts file, or copy a link.</p>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ============ CHORD FINDER MODE ============ -->
+  <section id="panel-chordfinder" class="mode-panel" role="tabpanel" aria-labelledby="tab-chordfinder">
+    <div class="panel-layout">
+    <div class="panel-input">
+    <p class="panel-intro">Name a chord and the strings and frets to search, and every playable voicing in that box is drawn. Each voicing plays every note of the chord and nothing else.</p>
+    <p class="panel-intro">Playable means four fingers, plus the thumb on the low string, and at most one barre. Five or more fretted notes need that barre. Set <strong>Min fretted notes</strong> to the string count to find chop chords: fully fretted, no open strings.</p>
+    <form id="form-chordfinder">
+      <fieldset>
+        <legend>Chord</legend>
+        <div class="field">
+          <label for="chordfinder-chord">Chord <span class="required">*</span></label>
+          <input type="text" id="chordfinder-chord" name="chord" required placeholder="A7" />
+          <details class="hint-details">
+            <summary>Supported chords</summary>
+            <p class="hint">Qualities: maj, m, dim, aug, sus2, sus4, 6, m6, 7, maj7, m7, m7b5, dim7, add9, e.g. <code>F#m</code>, <code>Bbmaj7</code>, <code>Bm7b5</code>. Four-note chords need all four notes.</p>
+          </details>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="chordfinder-label">Title</label>
+            <input type="text" id="chordfinder-label" name="label" placeholder="The chord symbol" />
+          </div>
+          <div class="field">
+            <label for="chordfinder-columns">Columns</label>
+            <input type="number" id="chordfinder-columns" name="columns" min="1" step="1" placeholder="6" />
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Where to look</legend>
+        <div class="field-grid field-grid-wide">
+          <div class="field">
+            <label for="chordfinder-strings">Strings</label>
+            <input type="text" id="chordfinder-strings" name="strings" placeholder="All strings" />
+            <p class="hint">e.g. <code>1-4</code> (1 = high E).</p>
+          </div>
+          <div class="field">
+            <label for="chordfinder-frets">Frets</label>
+            <input type="text" id="chordfinder-frets" name="frets" placeholder="0-12" />
+            <p class="hint">e.g. <code>5-8</code>; 0 allows open strings.</p>
+          </div>
+          <div class="field">
+            <label for="chordfinder-tuning">Tuning</label>
+            <input type="text" id="chordfinder-tuning" name="tuning" placeholder="EADGBE" />
+          </div>
+          <div class="field">
+            <label for="chordfinder-maxSpan">Max span (frets)</label>
+            <input type="number" id="chordfinder-maxSpan" name="maxSpan" min="1" max="8" step="1" placeholder="4" title="Widest stretch of the fretted notes, inclusive" />
+          </div>
+          <div class="field">
+            <label for="chordfinder-minFretted">Min fretted notes</label>
+            <input type="number" id="chordfinder-minFretted" name="minFretted" min="0" step="1" placeholder="0" title="Open strings don't count" />
+          </div>
+        </div>
+        <div class="field-row">
+          <label class="checkbox-label" title="No muted strings between the lowest and highest sounding strings">
+            <input type="checkbox" id="chordfinder-adjacent" name="adjacent" />
+            Adjacent strings only
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="chordfinder-rootInBass" name="rootInBass" />
+            Root in the bass
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="disclosures">
+      <details class="advanced">
+        <summary>Styling</summary>
+        <div class="field">
+          <div class="field-label-row">
+            <label for="chordfinder-stylesheet">Stylesheet</label>
+            <select id="chordfinder-theme" class="select-sm" aria-label="Fill stylesheet from a theme preset">
+              <option value="" selected>Start from a theme&hellip;</option>
+              <option value="dark">Dark</option>
+              <option value="colorful">Colorful</option>
+              <option value="soft">Soft (muted lines, blue root)</option>
+              <option value="orangeCrush">Orange Crush</option>
+              <option value="blueprint">Blueprint</option>
+              <option value="vintage">Vintage (parchment, wood neck)</option>
+              <option value="neon">Neon</option>
+              <option value="print">Print (black &amp; white)</option>
+            </select>
+          </div>
+          <textarea id="chordfinder-stylesheet" name="stylesheet" rows="6" placeholder="circle.root, rect.root, polygon.root { fill: #d62828; }"></textarea>
+          <p class="hint">Each root is tagged <code>root</code>; every note is labeled with its interval.</p>
+        </div>
+        <div class="field">
+          <label for="chordfinder-defs">SVG defs</label>
+          <textarea id="chordfinder-defs" name="defs" rows="3"></textarea>
+        </div>
+      </details>
+      </div>
+
+      <div class="actions">
+        <div class="segmented format-toggle" role="radiogroup" aria-label="Output format">
+          <label><input type="radio" name="format" value="svg" checked />SVG</label>
+          <label><input type="radio" name="format" value="png" />PNG</label>
+        </div>
+        <button type="submit" id="chordfinder-submit">Find chords</button>
+      </div>
+    </form>
+    </div>
+
+    <div class="panel-output">
+      <div id="chordfinder-error" class="error-box hidden" role="alert"></div>
+      <div id="chordfinder-warning" class="warning-box hidden" role="status"></div>
+      <div id="chordfinder-loading" class="loading-box hidden">Searching...</div>
+      <div id="chordfinder-result" class="result-box"></div>
+      <div id="chordfinder-csv-panel" class="result-extras hidden">
+        <div class="result-actions">
+          <button type="button" id="chordfinder-to-bulk" class="btn-secondary" disabled>Send to Chord sheet</button>
+          <button type="button" id="chordfinder-download" class="btn-secondary" disabled>Download CSV</button>
+        </div>
+        <details class="advanced">
+          <summary>Generated CSV</summary>
+          <pre id="chordfinder-csv" class="document-preview-text"></pre>
+        </details>
       </div>
     </div>
     </div>

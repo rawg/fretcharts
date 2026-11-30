@@ -516,7 +516,7 @@ function showError(errorEl, message) {
 
 // ---------------------------------------------------------------------------
 // Shared render/loading/error/result flow for every form. `route` picks
-// the renderer (/chart, /bulk, /neck, /document, /triads, /scale-finder --
+// the renderer (/chart, /bulk, /neck, /document, /triads, /scale-finder, /chord-finder --
 // see src/api).
 
 // ---------------------------------------------------------------------------
@@ -575,6 +575,7 @@ var MODE_TABS = [
   { tab: 'tab-triads', panel: 'panel-triads' },
   { tab: 'tab-scale', panel: 'panel-scale' },
   { tab: 'tab-scalefinder', panel: 'panel-scalefinder' },
+  { tab: 'tab-chordfinder', panel: 'panel-chordfinder' },
   { tab: 'tab-neck', panel: 'panel-neck' },
   { tab: 'tab-song', panel: 'panel-song' },
   { tab: 'tab-document', panel: 'panel-document' }
@@ -999,6 +1000,90 @@ function initScaleFinderForm() {
     TabControl.activateTab('tab-' + prefix);
     refreshAllDocumentPreviews();
     $(prefix + '-submit').click();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Chord finder mode
+//
+// Posts a chord and the strings/frets to search to /chord-finder, which
+// returns every playable voicing as a grid plus the bulk-mode CSV it was
+// rendered from. Like Triads, the CSV can be downloaded or sent to the
+// Chord sheet tab, where FretCharts File and Copy link apply to it.
+// ---------------------------------------------------------------------------
+
+// The most recent successful /chord-finder response's CSV, or null.
+var lastChordFinderCsv = null;
+
+function buildChordFinderFields() {
+  return collectFields([
+    { name: 'chord', el: $('chordfinder-chord'), type: 'text' },
+    { name: 'label', el: $('chordfinder-label'), type: 'text' },
+    { name: 'columns', el: $('chordfinder-columns'), type: 'number' },
+    { name: 'strings', el: $('chordfinder-strings'), type: 'text' },
+    { name: 'frets', el: $('chordfinder-frets'), type: 'text' },
+    { name: 'tuning', el: $('chordfinder-tuning'), type: 'text' },
+    { name: 'maxSpan', el: $('chordfinder-maxSpan'), type: 'number' },
+    { name: 'minFretted', el: $('chordfinder-minFretted'), type: 'number' },
+    { name: 'adjacent', el: $('chordfinder-adjacent'), type: 'checkbox' },
+    { name: 'rootInBass', el: $('chordfinder-rootInBass'), type: 'checkbox' },
+    { name: 'stylesheet', el: $('chordfinder-stylesheet'), type: 'text' },
+    { name: 'defs', el: $('chordfinder-defs'), type: 'text' }
+  ]);
+}
+
+function setChordFinderCsv(csv) {
+  lastChordFinderCsv = csv;
+  $('chordfinder-csv').textContent = csv || '';
+  $('chordfinder-download').disabled = !csv;
+  $('chordfinder-to-bulk').disabled = !csv;
+  if (csv) show($('chordfinder-csv-panel'));
+  else hide($('chordfinder-csv-panel'));
+}
+
+function initChordFinderForm() {
+  var form = $('form-chordfinder');
+  var errorEl = $('chordfinder-error');
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+
+    var body = buildChordFinderFields();
+    if (!body.chord) {
+      showError(errorEl, 'Enter a chord, like "A7" or "F#m".');
+      return;
+    }
+    body.format = getCheckedRadioValue(form, 'format') || 'svg';
+
+    setChordFinderCsv(null);
+    submitChart('/chord-finder', body, {
+      errorEl: errorEl,
+      warningEl: $('chordfinder-warning'),
+      loadingEl: $('chordfinder-loading'),
+      resultEl: $('chordfinder-result'),
+      submitBtn: $('chordfinder-submit'),
+      onSuccess: function (data) {
+        setChordFinderCsv(typeof data.csv === 'string' ? data.csv : null);
+      }
+    });
+  });
+
+  $('chordfinder-download').addEventListener('click', function () {
+    if (lastChordFinderCsv) triggerDownload('chords.csv', lastChordFinderCsv, 'text/csv');
+  });
+
+  $('chordfinder-to-bulk').addEventListener('click', function () {
+    if (!lastChordFinderCsv) return;
+    var body = buildChordFinderFields();
+    populateBulkForm({
+      csv: lastChordFinderCsv.trim(),
+      collectionLabel: body.label !== undefined ? body.label : body.chord,
+      columns: body.columns !== undefined ? body.columns : 6,
+      stylesheet: body.stylesheet,
+      defs: body.defs
+    });
+    TabControl.activateTab('tab-bulk');
+    refreshAllDocumentPreviews();
   });
 }
 
@@ -2375,7 +2460,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
   // Note shapes: single-chord-tab-only -- see buildSingleFields' comment.
   initJsonOrPerStringField('single-noteShapes');
-  ['single', 'bulk', 'triads', 'scale', 'scalefinder', 'neck'].forEach(function (formPrefix) {
+  ['single', 'bulk', 'triads', 'scale', 'scalefinder', 'chordfinder', 'neck'].forEach(function (formPrefix) {
     initThemePicker(formPrefix);
   });
   initSingleForm();
@@ -2385,6 +2470,7 @@ document.addEventListener('DOMContentLoaded', function () {
   initMarkerRows('scale');
   initScaleForm();
   initScaleFinderForm();
+  initChordFinderForm();
   initMarkerRows('neck');
   initNeckForm();
   initDocumentUpload();
