@@ -19,10 +19,17 @@ describe("buildChart", () => {
     expect(() => buildChart("qqqqqq")).toThrow(ChordParseError);
   });
 
-  it("throws LayoutError when relaxed parseOptions allow a span that blows the 5-fret cap", () => {
-    // fret 1 and fret 12 span 11 frets -- fine to parse (dash-separated,
+  it("draws packed notation spanning up to 8 frets", () => {
+    const chart = buildChart("7523", { tuning: "GDAE" });
+    expect(chart.svg).toContain("<svg");
+    expect(() => buildChart("xx10358")).not.toThrow();
+    expect(() => buildChart("xx11358")).toThrow(ChordParseError);
+  });
+
+  it("throws LayoutError when relaxed parseOptions allow a span that blows the 8-fret cap", () => {
+    // fret 1 and fret 12 span 12 frets -- fine to parse (dash-separated,
     // unambiguous) with maxSpan disabled, but computeLayout still enforces
-    // the 5-fret display cap. Mirrors the fixture in layout.test.ts's
+    // the 8-fret display cap. Mirrors the fixture in layout.test.ts's
     // "LayoutError guard" case: [1, null, null, null, null, 12].
     expect(() =>
       buildChart("1-x-x-x-x-12", {

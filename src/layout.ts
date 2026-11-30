@@ -37,7 +37,15 @@ import {
 } from "./types";
 
 /** Row positions (1-based, within the visible grid) that always get a fret-number label. */
-const LABELED_ROW_POSITIONS = [1, 3, 5];
+const LABELED_ROW_POSITIONS = [1, 3, 5, 7];
+
+/**
+ * A chart shows 4-5 frets, the usual chord box. A chord chart grows past
+ * that to fit a wide voicing -- mandolin chords often span 6 frets -- up to
+ * this many. Scale charts stay a 5-fret box.
+ */
+export const DEFAULT_CHART_FRETS = 5;
+export const MAX_CHORD_CHART_FRETS = 8;
 
 /** Guitar frets that get a single neck-inlay marker (see inlayIndexes). */
 const SINGLE_FRET_MARKERS = [3, 5, 7, 9, 15, 17, 19, 21];
@@ -45,15 +53,16 @@ const SINGLE_FRET_MARKERS = [3, 5, 7, 9, 15, 17, 19, 21];
 const DOUBLE_FRET_MARKERS = [12];
 
 /**
- * Where inlays sit, as array indexes between strings (2.5 = between index 2
- * and 3). Six strings put a single between strings 3 and 4 and a double
- * between 4-5 and 2-3, and seven keep that spot. Eight center it, between
- * strings 4 and 5. Fewer than six keep the guitar's spot relative to
- * string 1 -- between 3 and 4 -- dropping whichever marker falls off the
- * neck (a 4-string has no string 5).
+ * Where inlays sit, as array indexes across the strings (2.5 = between
+ * index 2 and 3). A single sits in the middle of the neck, and a double one
+ * string-gap either side of it: six strings put the single between strings
+ * 3 and 4 and the double between 4-5 and 2-3, and four (a mandolin) put the
+ * single between strings 2 and 3. An odd count's middle is its middle
+ * string, so a 5- or 7-string's single sits under it. A marker that would
+ * land on an edge string is dropped.
  */
 function inlayIndexes(stringCount: number): { single: number[]; double: number[] } {
-  const center = stringCount >= 6 ? Math.floor((stringCount - 1) / 2) + 0.5 : stringCount - 3.5;
+  const center = (stringCount - 1) / 2;
   const onNeck = (index: number) => index > 0 && index < stringCount - 1;
   return { single: [center].filter(onNeck), double: [center - 1, center + 1].filter(onNeck) };
 }
@@ -96,11 +105,16 @@ function computeFretMarkers(
  * fed from its markers' frets). `subject` names the caller's data kind
  * ("chord"/"notes") for the LayoutError message only.
  *
- * @throws {LayoutError} if the fretted span can't fit the 5-fret display cap.
+ * Starts at the nut when every fretted note is within the first 5 frets,
+ * otherwise one fret below the lowest. Shows 4-5 frets, or more -- up to
+ * `maxFrets` -- when the notes need them.
+ *
+ * @throws {LayoutError} if the fretted span can't fit `maxFrets`.
  */
 function computeFretRange(
   frettedValues: readonly number[],
   subject: string,
+  maxFrets: number = DEFAULT_CHART_FRETS,
 ): { startFret: number; visibleFrets: number } {
   let highestFret = 0;
   let lowestFret: number | null = null;
@@ -109,16 +123,16 @@ function computeFretRange(
     if (lowestFret === null || f < lowestFret) lowestFret = f;
   }
 
-  const startFret = highestFret <= 5 ? 0 : (lowestFret as number) - 1;
+  const startFret = highestFret <= DEFAULT_CHART_FRETS ? 0 : (lowestFret as number) - 1;
 
-  if (highestFret - startFret > 5) {
+  if (highestFret - startFret > maxFrets) {
     throw new LayoutError(
       `${subject} spans frets ${lowestFret ?? 0}-${highestFret}, which does not fit ` +
-        `within the 5-fret display cap (startFret=${startFret})`,
+        `within the ${maxFrets}-fret display cap (startFret=${startFret})`,
     );
   }
 
-  return { startFret, visibleFrets: clamp(highestFret - startFret, 4, 5) };
+  return { startFret, visibleFrets: clamp(highestFret - startFret, 4, maxFrets) };
 }
 
 /** Fret-number labels for the grid's 1st, 3rd, and (when shown) 5th rows -- shared by both layout paths. */
@@ -137,7 +151,7 @@ export function computeLayout(chord: Chord, options?: ChordChartOptions): ChartL
     if (f === null || f === 0) continue;
     frettedValues.push(f);
   }
-  const { startFret, visibleFrets } = computeFretRange(frettedValues, "chord");
+  const { startFret, visibleFrets } = computeFretRange(frettedValues, "chord", MAX_CHORD_CHART_FRETS);
 
   const dots: DotPosition[] = [];
   const glyphs: GlyphPosition[] = [];

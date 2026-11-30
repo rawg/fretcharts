@@ -88,7 +88,7 @@ function loadApp(url, { lastTab = 'tab-single' } = {}) {
     });
     window.initExtraStringInputs(formPrefix);
   });
-  ['single', 'bulk', 'triads', 'scale', 'scalefinder', 'neck'].forEach(function (formPrefix) {
+  ['single', 'bulk', 'triads', 'scale', 'scalefinder', 'chordfinder', 'neck'].forEach(function (formPrefix) {
     window.initThemePicker(formPrefix);
   });
   window.initSingleForm();
@@ -98,6 +98,7 @@ function loadApp(url, { lastTab = 'tab-single' } = {}) {
   window.initMarkerRows('scale');
   window.initScaleForm();
   window.initScaleFinderForm();
+  window.initChordFinderForm();
   window.initMarkerRows('neck');
   window.initNeckForm();
   window.initDocumentUpload();
@@ -1334,6 +1335,97 @@ describe('web UI: scale finder tab', () => {
   });
 });
 
+describe('web UI: chord finder tab', () => {
+  function useRealEngine(window) {
+    const routes = [];
+    window.ChordChartsEngine.render = function (route, body) {
+      routes.push({ route: route, body: body });
+      const result = handleRequest(route, body);
+      return Promise.resolve(result.ok ? { ok: true, data: Object.assign({ format: 'svg' }, result.data) } : result);
+    };
+    return routes;
+  }
+
+  function find(window, fields) {
+    Object.keys(fields).forEach(function (id) {
+      const el = window.document.getElementById('chordfinder-' + id);
+      if (el.type === 'checkbox') el.checked = fields[id];
+      else el.value = fields[id];
+    });
+    window.document.getElementById('form-chordfinder').dispatchEvent(new window.Event('submit', { cancelable: true }));
+  }
+
+  it('opens its panel from the Tools group', () => {
+    const window = loadApp();
+    window.document.getElementById('tab-chordfinder').click();
+    expect(isActive(window, 'panel-chordfinder')).toBe(true);
+  });
+
+  it('asks for a chord before searching', () => {
+    const window = loadApp();
+    const routes = useRealEngine(window);
+    find(window, { chord: '  ' });
+    expect(window.document.getElementById('chordfinder-error').textContent).toContain('Enter a chord');
+    expect(routes).toHaveLength(0);
+  });
+
+  it('posts only the filled-in fields, draws the grid, and shows the CSV', async () => {
+    const window = loadApp();
+    const routes = useRealEngine(window);
+    find(window, { chord: 'F', frets: '1-3', minFretted: '6', adjacent: true });
+    await waitFor(function () {
+      return !window.document.getElementById('chordfinder-to-bulk').disabled;
+    });
+    expect(routes[0]).toEqual({
+      route: '/chord-finder',
+      body: { chord: 'F', frets: '1-3', minFretted: 6, adjacent: true, format: 'svg' },
+    });
+    expect(window.document.getElementById('chordfinder-result').innerHTML).toContain('<svg');
+    expect(window.document.getElementById('chordfinder-csv').textContent).toContain('133211');
+    expect(window.document.getElementById('chordfinder-download').disabled).toBe(false);
+  });
+
+  it('warns when the grid is cut short', async () => {
+    const window = loadApp();
+    useRealEngine(window);
+    find(window, { chord: 'C' });
+    const warningEl = window.document.getElementById('chordfinder-warning');
+    await waitFor(function () {
+      return !warningEl.classList.contains('hidden');
+    });
+    expect(warningEl.textContent).toMatch(/showing the first 120/);
+  });
+
+  it('shows errors and keeps the CSV buttons disabled', async () => {
+    const window = loadApp();
+    useRealEngine(window);
+    find(window, { chord: 'C7', strings: '1-3' });
+    const errorEl = window.document.getElementById('chordfinder-error');
+    await waitFor(function () {
+      return !errorEl.classList.contains('hidden');
+    });
+    expect(errorEl.textContent).toContain('C7 has 4 notes');
+    expect(window.document.getElementById('chordfinder-to-bulk').disabled).toBe(true);
+    expect(window.document.getElementById('chordfinder-csv-panel').classList.contains('hidden')).toBe(true);
+  });
+
+  it('sends the voicings to the Chord sheet tab', async () => {
+    const window = loadApp();
+    useRealEngine(window);
+    window.document.getElementById('chordfinder-stylesheet').value = '.root { fill: red; }';
+    find(window, { chord: 'F', frets: '1-3', minFretted: '6', columns: '3' });
+    await waitFor(function () {
+      return !window.document.getElementById('chordfinder-to-bulk').disabled;
+    });
+    window.document.getElementById('chordfinder-to-bulk').click();
+    expect(isActive(window, 'panel-bulk')).toBe(true);
+    expect(window.document.getElementById('bulk-csv').value).toBe('notes,root,string-labels\n133211,"6,4,1",R 5 R 3 5 R');
+    expect(window.document.getElementById('bulk-collectionLabel').value).toBe('F');
+    expect(window.document.getElementById('bulk-columns').value).toBe('3');
+    expect(window.document.getElementById('bulk-stylesheet').value).toBe('.root { fill: red; }');
+  });
+});
+
 describe('web UI: tab groups', () => {
   it('groups the diagram tabs apart from the tools, between Start and File', () => {
     const window = loadApp();
@@ -1344,7 +1436,7 @@ describe('web UI: tab groups', () => {
         .querySelectorAll('.mode-btn');
     const ids = (nodes) => Array.from(nodes).map((b) => b.id);
     expect(ids(group('Diagrams'))).toEqual(['tab-single', 'tab-bulk', 'tab-scale', 'tab-neck']);
-    expect(ids(group('Tools'))).toEqual(['tab-triads', 'tab-scalefinder', 'tab-song']);
+    expect(ids(group('Tools'))).toEqual(['tab-triads', 'tab-scalefinder', 'tab-chordfinder', 'tab-song']);
     const all = ids(doc.querySelectorAll('.mode-toggle .mode-btn'));
     expect(all[0]).toBe('tab-start');
     expect(all[all.length - 1]).toBe('tab-document');

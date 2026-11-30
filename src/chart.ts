@@ -109,7 +109,7 @@ export interface Chart {
  * @throws {ChordParseError} (or its subclass AmbiguousChordError) if the
  *   notation has no valid reading, or more than one.
  * @throws {LayoutError} if the fretted span (chord or notes mode) can't
- *   fit the 5-fret display cap (only reachable with non-default
+ *   fit the chart -- 8 frets for a chord, 5 for notes (only reachable with non-default
  *   parseOptions in chord mode; always reachable in notes mode).
  */
 export function buildChart(notation?: string, options?: RenderChartOptions): Chart {

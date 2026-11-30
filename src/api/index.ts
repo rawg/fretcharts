@@ -1,6 +1,6 @@
 /**
- * Routes a request to /chart, /bulk, /neck, /document, /triads, or
- * /scale-finder. These
+ * Routes a request to /chart, /bulk, /neck, /document, /triads,
+ * /scale-finder, or /chord-finder. These
  * used to be HTTP endpoints on a Lambda; they're now plain functions the
  * web UI calls in the browser (see ../browser/engine.ts), keeping the same
  * request shapes so the UI's form-to-request code didn't have to change.
@@ -12,6 +12,7 @@ import { handleNeck } from "./neck";
 import { handleDocument } from "./document";
 import { handleTriads } from "./triads";
 import { handleScaleFinder } from "./scaleFinder";
+import { handleChordFinder } from "./chordFinder";
 import { invalid, errorResult, ApiResult } from "./result";
 
 export type { ApiResult, RenderOutput } from "./result";
@@ -25,6 +26,7 @@ const ROUTES: Record<string, (body: unknown) => ApiResult> = {
   "/document": handleDocument,
   "/triads": handleTriads,
   "/scale-finder": handleScaleFinder,
+  "/chord-finder": handleChordFinder,
 };
 
 export function handleRequest(route: string, body: unknown): ApiResult {

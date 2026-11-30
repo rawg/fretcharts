@@ -15,8 +15,8 @@
  * general. It becomes unambiguous once three things are fixed: the number of
  * strings is known, two-digit tokens are range-checked to [10, maxFret], and
  * the fretted notes must fall within a span of `maxSpan` frets. A conflicting
- * parse would have to contain both a bare 1-or-2 and a fret >= 10, i.e. a span
- * of at least 8 -- so any maxSpan <= 8 forces uniqueness.
+ * parse would have to contain both a bare 1-or-2 and a fret >= 10, i.e. an
+ * inclusive span of at least 9 -- so any maxSpan <= 8 forces uniqueness.
  *
  * Rather than rely on that proof at runtime, the parser enumerates every legal
  * tokenization and asserts that exactly one survives. Zero survivors means the
@@ -38,14 +38,19 @@ export interface ParseOptions {
   /**
    * Inclusive fret window the fretted notes must fit inside. Open and muted
    * strings are excluded. Pass null to disable, accepting that ambiguity
-   * becomes possible. Default 5.
+   * becomes possible. Default 8.
    */
   maxSpan?: number | null;
 }
 
 export const DEFAULT_STRING_COUNT = 6;
 export const DEFAULT_MAX_FRET = 24;
-export const DEFAULT_MAX_SPAN = 5; // inclusive width, so max - min <= 4
+/**
+ * Inclusive width, so max - min <= 7: the widest a chord chart can draw
+ * (see MAX_CHORD_CHART_FRETS in layout.ts), and the widest that keeps
+ * packed notation unambiguous (see this module's doc comment).
+ */
+export const DEFAULT_MAX_SPAN = 8;
 
 /** The input admits no valid reading. */
 export class ChordParseError extends Error {

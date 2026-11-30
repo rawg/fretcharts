@@ -378,27 +378,32 @@ describe("computeLayout", () => {
       expect(layout.fretMarkers).toHaveLength(3);
     });
 
-    it("skips a marker whose string number exceeds stringCount (e.g. a 4-string instrument)", () => {
-      // 4 strings: "between 4 and 5" doesn't exist, but "between 2 and 3" and
-      // "between 3 and 4" still do.
-      const chord: Chord = [12, null, null, 15]; // stringCount=4, startFret=11, visibleFrets=4
-      const layout = computeLayout(chord);
-      expect(layout.fretMarkers).toEqual(
-        expect.arrayContaining([
-          { row: 0, betweenIndex: 4 - 2.5, kind: "double" }, // fret 12, between 2-3 only
-          { row: 3, betweenIndex: 4 - 3.5, kind: "single" }, // fret 15, between 3-4
-        ]),
-      );
-      // The "between 4 and 5" marker for fret 12 is skipped entirely.
-      expect(layout.fretMarkers).toHaveLength(2);
+    it("centers a 4-string's markers on the neck", () => {
+      const layout = computeLayout([12, null, null, 15]); // startFret=11, visibleFrets=4
+      expect(layout.fretMarkers).toEqual([
+        { row: 3, betweenIndex: 1.5, kind: "single" }, // fret 15, between strings 2 and 3
+        { row: 0, betweenIndex: 0.5, kind: "double" }, // fret 12, between 3-4
+        { row: 0, betweenIndex: 2.5, kind: "double" }, // and between 1-2
+      ]);
     });
 
-    it("keeps a 7-string's markers where a 6-string has them, and centers an 8-string's", () => {
+    it("centers odd string counts on the middle string, dropping markers on an edge string", () => {
+      const five = computeLayout([12, null, null, null, 15]);
+      expect(five.fretMarkers).toEqual([
+        { row: 3, betweenIndex: 2, kind: "single" }, // fret 15, on string 3
+        { row: 0, betweenIndex: 1, kind: "double" }, // fret 12, on string 4
+        { row: 0, betweenIndex: 3, kind: "double" }, // and on string 2
+      ]);
+      const three = computeLayout([12, null, 15]);
+      expect(three.fretMarkers).toEqual([{ row: 3, betweenIndex: 1, kind: "single" }]);
+    });
+
+    it("centers 7- and 8-string markers too", () => {
       const seven = computeLayout([12, null, null, null, null, null, 15]);
       expect(seven.fretMarkers).toEqual([
-        { row: 3, betweenIndex: 3.5, kind: "single" }, // fret 15, between strings 3 and 4
-        { row: 0, betweenIndex: 2.5, kind: "double" }, // fret 12, between 4-5
-        { row: 0, betweenIndex: 4.5, kind: "double" }, // and between 2-3
+        { row: 3, betweenIndex: 3, kind: "single" }, // fret 15, on string 4
+        { row: 0, betweenIndex: 2, kind: "double" }, // fret 12, on string 5
+        { row: 0, betweenIndex: 4, kind: "double" }, // and on string 3
       ]);
       const eight = computeLayout([12, null, null, null, null, null, null, 15]);
       expect(eight.fretMarkers).toEqual([
@@ -418,8 +423,42 @@ describe("computeLayout", () => {
     });
   });
 
+  describe("wide chords", () => {
+    it("keeps the usual 4-5 fret box when the notes fit it", () => {
+      expect(computeLayout([null, 5, 7, 7, 6, 5]).visibleFrets).toBe(4);
+      expect(computeLayout([3, 2, 0, 0, 0, 3]).visibleFrets).toBe(4);
+      expect(computeLayout([null, 0, 2, 2, 5, 0]).visibleFrets).toBe(5);
+    });
+
+    it("grows to fit a 6-fret mandolin voicing, labeling every other row", () => {
+      // G on GDAE: 7523 spans frets 2-7.
+      const layout = computeLayout([7, 5, 2, 3]);
+      expect(layout.visibleFrets).toBe(6);
+      expect(layout.fretRowLabels.map((l) => l.label)).toEqual(["2", "4", "6"]);
+      expect(layout.dots.map((d) => d.row)).toEqual([5, 3, 0, 1]);
+    });
+
+    it("shows up to 8 frets, with a 7th-row label", () => {
+      const layout = computeLayout([null, null, 10, 3, 5, 8]);
+      expect(layout.visibleFrets).toBe(8);
+      expect(layout.fretRowLabels.map((l) => l.label)).toEqual(["3", "5", "7", "9"]);
+    });
+
+    it("stops at 8 frets", () => {
+      expect(() => computeLayout([null, null, 11, 3, 5, 8])).toThrow(/8-fret display cap/);
+    });
+
+    it("keeps scale charts to a 5-fret box", () => {
+      const markers: NoteMarker[] = [
+        { string: 2, fret: 2 },
+        { string: 1, fret: 7 },
+      ];
+      expect(() => computeMarkerLayout({ stringCount: 6, markers })).toThrow(/5-fret display cap/);
+    });
+  });
+
   describe("LayoutError guard", () => {
-    it("throws when the fretted span exceeds the 5-fret display cap", () => {
+    it("throws when the fretted span exceeds the 8-fret display cap", () => {
       // Constructed directly (bypassing chordparse's maxSpan enforcement):
       // fret 1 and fret 12 span 11 frets.
       const chord: Chord = [1, null, null, null, null, 12];
@@ -765,13 +804,13 @@ describe("computeNeckLayout", () => {
     expect(() => computeNeckLayout({ stringCount: 6, markers: [], lastFret: 3.5 })).toThrow(LayoutError);
   });
 
-  it("supports a non-6-string stringCount, correctly omitting out-of-range inlay markers", () => {
+  it("centers a 4-string's inlay markers on the neck", () => {
     const layout = computeNeckLayout({ stringCount: 4, markers: [], firstFret: 10, lastFret: 14 });
-    // DOUBLE_FRET_MARKERS(12) needs strings up to 5 for one of its pair --
-    // on a 4-string instrument only the 2-3 side qualifies, not 4-5.
     const twelves = layout.fretMarkers.filter((m) => m.fret === 12);
-    expect(twelves).toHaveLength(1);
-    expect(twelves[0].kind).toBe("double");
+    expect(twelves.map((m) => [m.kind, m.betweenIndex])).toEqual([
+      ["double", 0.5],
+      ["double", 2.5],
+    ]);
   });
 
   it("passes tuningLabels and label (chartLabel) through unchanged", () => {

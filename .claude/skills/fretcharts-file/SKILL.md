@@ -183,6 +183,14 @@ node dist/triadsCli.js G C Dsus4 Am Em --strings 1-3   # also: --strings 2-4,
 #   --key G, --floor 5, --direction above, --max-fret 15, --tuning DADGBE
 ```
 
+**Every voicing of one chord** (e.g. "all the A7 chop chords"): generate them
+with `fretcharts-chord`, which writes a `type: chords` file:
+
+```bash
+node dist/chordCli.js A7 --min-fretted 6 --adjacent --output a7.yaml
+#   also: --strings 1-4, --frets 5-9, --max-span 4, --root-bass, --tuning DADGBE
+```
+
 Paste its rows under the `csv: |` header. For several string groups in one
 image, run it once per group and add a `header` column with a heading row
 before each group's rows (shift each row's cells right by one, starting

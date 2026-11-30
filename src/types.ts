@@ -141,8 +141,8 @@ export interface TuningLabelPosition {
 }
 
 /**
- * A fret-number label to the right of one of the grid's 1st, 3rd, or 5th
- * visible rows (whichever exist -- the 5th only when visibleFrets === 5).
+ * A fret-number label to the right of the grid's 1st, 3rd, 5th, and 7th
+ * visible rows (whichever exist -- a chord chart can show up to 8).
  * Always present for the rows that exist, regardless of whether the chart
  * starts at the nut. Plain fret number text, e.g. "3" or "10" -- no "fr"
  * suffix.
@@ -300,9 +300,10 @@ export interface NeckLayout {
 }
 
 /**
- * Thrown when a chord's fretted span can't fit the 5-fret display cap
- * (only reachable via non-default parseChord options -- the default
- * maxSpan=5 in chordparse.ts otherwise guarantees this can't happen), or
+ * Thrown when a chord's fretted span can't fit the chart (8 frets for a
+ * chord, 5 for a scale chart; for a chord only reachable via non-default
+ * parseChord options -- the default maxSpan=8 in chordparse.ts otherwise
+ * guarantees this can't happen), or
  * when a neck diagram's firstFret/lastFret range is invalid (firstFret
  * negative or non-integer, or lastFret not a greater integer).
  */
