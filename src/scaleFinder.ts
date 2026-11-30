@@ -31,9 +31,6 @@ export class ScaleFinderError extends Error {
 /** Highest fret a search may reach; same cap as the triad finder's. */
 export const MAX_FRET = 24;
 export const DEFAULT_FRETS: FretRange = [0, 12];
-/** Scale-chart markers only exist for strings 1-6 (see NoteMarker). */
-export const MAX_STRING = 6;
-
 /** Inclusive, low first. Strings are guitar string numbers, 1 = highest. */
 export type FretRange = [number, number];
 export type StringRange = [number, number];
@@ -208,7 +205,7 @@ export function fitsScaleChart([low, high]: FretRange): boolean {
 export interface ScaleFinderOptions {
   /** One note per string, low string first (as parseTuning returns). Default: standard. */
   tuning?: readonly string[];
-  /** Default: every string, up to {@link MAX_STRING}. */
+  /** Default: every string. */
   strings?: StringRange;
   /** Default {@link DEFAULT_FRETS}. */
   frets?: FretRange;
@@ -228,17 +225,12 @@ export interface ScaleFinderResult {
 
 export function findScaleNotes(scale: Scale, options: ScaleFinderOptions = {}): ScaleFinderResult {
   const tuning = options.tuning ?? DEFAULT_TUNING;
-  const stringLimit = Math.min(tuning.length, MAX_STRING);
-  const strings = options.strings ?? [1, stringLimit];
+  const strings = options.strings ?? [1, tuning.length];
   const frets = options.frets ?? DEFAULT_FRETS;
   const labels = options.labels ?? "intervals";
 
-  if (strings[0] < 1 || strings[1] > stringLimit) {
-    throw new ScaleFinderError(
-      tuning.length > MAX_STRING
-        ? `strings must be within 1-${MAX_STRING}: scale charts only show the six highest strings`
-        : `strings must be within 1-${stringLimit} for a ${tuning.length}-string tuning`,
-    );
+  if (strings[0] < 1 || strings[1] > tuning.length) {
+    throw new ScaleFinderError(`strings must be within 1-${tuning.length} for a ${tuning.length}-string tuning`);
   }
   if (frets[1] > MAX_FRET) throw new ScaleFinderError(`frets must be within 0-${MAX_FRET}`);
   if (!SCALE_LABELS.includes(labels)) {

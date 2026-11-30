@@ -62,7 +62,7 @@ function buildProgram(): Command {
     )
     .option(
       "--strings <range>",
-      'strings to search, e.g. "1-4" (1 = highest). Default: all, up to six',
+      'strings to search, e.g. "1-4" (1 = highest). Default: all',
       asArgumentError((v) => parseRange(v, "--strings")),
     )
     .option(

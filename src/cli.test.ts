@@ -412,6 +412,14 @@ describe("run", () => {
     expect(cap.stdout).toContain('class="chord-finger-label chord-finger-label-string-1"');
   });
 
+  it("--string-label-8/--finger-position-8 label an 8-string chord's lowest string", async () => {
+    const code = await run(["2-x-x-x-x-x-x-x", "--tuning", "F#BEADGBE", "--string-label-8", "low", "--finger-position-8", "2"]);
+    expect(code).toBe(0);
+    expect(cap.stdout).toContain(">low<");
+    expect(cap.stdout).toContain("chord-string-8");
+    expect(cap.stdout).toContain('class="chord-finger-label chord-finger-label-string-8"');
+  });
+
   it("--string-label-N wins over a same-numbered --string-labels entry", async () => {
     const code = await run([
       "320003",
@@ -546,7 +554,7 @@ describe("run", () => {
   });
 
   it("--root with an out-of-range string number exits 1 cleanly", async () => {
-    const code = await run(["320003", "--root", "7"]);
+    const code = await run(["320003", "--root", "9"]);
     expect(code).toBe(1);
     expect(cap.stderr.length).toBeGreaterThan(0);
   });
@@ -904,7 +912,7 @@ describe("run", () => {
       ["malformed JSON", "{not valid json"],
       ["not an array", '{"string":6,"fret":3}'],
       ["array element missing string/fret", "[{}]"],
-      ["out-of-range string number", '[{"string":7,"fret":3}]'],
+      ["out-of-range string number", '[{"string":9,"fret":3}]'],
       ["negative fret", '[{"string":6,"fret":-1}]'],
       ["out-of-range finger", '[{"string":6,"fret":3,"finger":9}]'],
     ])("malformed --notes (%s) exits 1 cleanly instead of crashing", async (_label, notesJson) => {

@@ -3,13 +3,19 @@
  * Frozen before parallel implementation work begins.
  */
 
+/** The most strings any chart or tuning supports (an 8-string guitar). */
+export const MAX_STRINGS = 8;
+
+/** A guitar string number, 1 (highest) to {@link MAX_STRINGS} (lowest). */
+export type StringNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
 /**
  * Per-string labels, keyed by GUITAR STRING NUMBER (6 = low E .. 1 = high E),
  * matching the CLI's JSON-object convention -- NOT the chord array index.
  * Only meaningful for fretted (non-muted, non-open) strings; a label given
  * for a muted/open string is silently ignored by computeLayout.
  */
-export type StringLabels = Partial<Record<1 | 2 | 3 | 4 | 5 | 6, string>>;
+export type StringLabels = Partial<Record<StringNumber, string>>;
 
 /**
  * Per-string finger numbers (1-5), keyed by GUITAR STRING NUMBER, same
@@ -17,7 +23,7 @@ export type StringLabels = Partial<Record<1 | 2 | 3 | 4 | 5 | 6, string>>;
  * an entry for a muted/open string is silently ignored by computeLayout --
  * open and muted strings never get a finger position label.
  */
-export type FingerPositions = Partial<Record<1 | 2 | 3 | 4 | 5 | 6, number>>;
+export type FingerPositions = Partial<Record<StringNumber, number>>;
 
 /**
  * Per-string custom CSS class names, same convention as {@link StringLabels}
@@ -27,7 +33,7 @@ export type FingerPositions = Partial<Record<1 | 2 | 3 | 4 | 5 | 6, number>>;
  * actually sounding on that string -- a fretted dot or an open-string
  * circle -- but never a muted string, which isn't playing a note.
  */
-export type NoteClasses = Partial<Record<1 | 2 | 3 | 4 | 5 | 6, string>>;
+export type NoteClasses = Partial<Record<StringNumber, string>>;
 
 /**
  * A fretted note dot's rendered shape. "circle" is the default when unset
@@ -42,7 +48,7 @@ export type NoteShape = "circle" | "square" | "triangle" | "diamond";
  * `{"3":"square"}` to draw whichever note lands on string 3 as a square.
  * Same "fretted strings only" scope as NoteClasses.
  */
-export type NoteShapes = Partial<Record<1 | 2 | 3 | 4 | 5 | 6, NoteShape>>;
+export type NoteShapes = Partial<Record<StringNumber, NoteShape>>;
 
 /**
  * One playable note: a specific string+fret, independently labeled/classed/
@@ -59,7 +65,7 @@ export type NoteShapes = Partial<Record<1 | 2 | 3 | 4 | 5 | 6, NoteShape>>;
  * documents.
  */
 export interface NoteMarker {
-  string: 1 | 2 | 3 | 4 | 5 | 6;
+  string: StringNumber;
   fret: number;
   label?: string;
   className?: string;

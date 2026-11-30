@@ -13,7 +13,7 @@
  */
 
 import { ChordParseError, parseChord } from "./chordparse";
-import type { FingerPositions } from "./types";
+import { FingerPositions, MAX_STRINGS, StringNumber } from "./types";
 
 /** The input admits no valid reading as finger positions. */
 export class FingerPositionError extends Error {
@@ -79,13 +79,13 @@ function parseFingerPositionsJson(text: string): FingerPositions {
   const result: FingerPositions = {};
   for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
     const stringNumber = Number(key);
-    if (!Number.isInteger(stringNumber) || stringNumber < 1 || stringNumber > 6) {
+    if (!Number.isInteger(stringNumber) || stringNumber < 1 || stringNumber > MAX_STRINGS) {
       throw new FingerPositionError(
-        `invalid string number ${JSON.stringify(key)} in finger positions: must be 1-6`,
+        `invalid string number ${JSON.stringify(key)} in finger positions: must be 1-${MAX_STRINGS}`,
       );
     }
     const finger = parseFingerNumber(value, `string ${key}`);
-    result[stringNumber as 1 | 2 | 3 | 4 | 5 | 6] = finger;
+    result[stringNumber as StringNumber] = finger;
   }
   return result;
 }
@@ -117,7 +117,7 @@ function parseFingerPositionsNotation(
       );
     }
     const stringNumber = stringCount - index;
-    result[stringNumber as 1 | 2 | 3 | 4 | 5 | 6] = value;
+    result[stringNumber as StringNumber] = value;
   });
   return result;
 }

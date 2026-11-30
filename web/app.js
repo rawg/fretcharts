@@ -66,18 +66,43 @@ function getCheckedRadioValue(form, name) {
 // ---------------------------------------------------------------------------
 // JSON-or-per-string fields: string labels, finger positions, and note
 // classes can each be edited as raw text (JSON, or -- for finger positions
-// -- chord-notation-style shorthand, unchanged from before) or as 6
-// individual per-string inputs. Per-string mode is assembled into the same
+// -- chord-notation-style shorthand, unchanged from before) or as
+// individual per-string inputs: 6 always, plus 7 and 8 while the form's
+// tuning has that many strings (see syncExtraStringInputs). Per-string mode is assembled into the same
 // JSON text here in JS before the request is built, so the renderer only
 // ever sees one shape regardless of which mode was used.
 //
 // `prefix` identifies one field's whole markup block, e.g.
 // "single-stringLabels" or "bulk-noteClasses" -- see index.html for the
 // ids/name this expects: `${prefix}-mode` (radio group), `${prefix}-text`
-// (the raw text input), and `${prefix}-string-N` for N in 1..6.
+// (the raw text input), and `${prefix}-string-N` for N in 1..8.
 // ---------------------------------------------------------------------------
 
-var STRING_NUMBERS = [6, 5, 4, 3, 2, 1];
+var STRING_NUMBERS = [8, 7, 6, 5, 4, 3, 2, 1];
+
+// Shows a form's string 7 and 8 inputs only while its tuning has that many
+// strings. A hidden input's value is ignored (see getJsonOrPerStringValue),
+// so a stray value can't reach a chart you can't see it on.
+function syncExtraStringInputs(formPrefix) {
+  var engine = window.ChordChartsEngine;
+  var tuningEl = $(formPrefix + '-tuning');
+  var tuning = tuningEl && tuningEl.value.trim() !== '' ? tuningEl.value.trim() : undefined;
+  var count = engine && engine.stringCountFor ? engine.stringCountFor(tuning) : 6;
+  document.querySelectorAll('.per-string-extra').forEach(function (wrapper) {
+    var input = wrapper.querySelector('input, select');
+    if (!input || input.id.indexOf(formPrefix + '-') !== 0) return;
+    wrapper.classList.toggle('hidden', Number(wrapper.getAttribute('data-string')) > count);
+  });
+}
+
+function initExtraStringInputs(formPrefix) {
+  var tuningEl = $(formPrefix + '-tuning');
+  if (!tuningEl) return;
+  tuningEl.addEventListener('input', function () {
+    syncExtraStringInputs(formPrefix);
+  });
+  syncExtraStringInputs(formPrefix);
+}
 var JSON_OR_PER_STRING_FIELD_NAMES = ['stringLabels', 'fingerPositions', 'noteClasses'];
 
 function isPerStringMode(prefix) {
@@ -109,7 +134,7 @@ function initJsonOrPerStringField(prefix) {
   update();
 }
 
-// Returns text ready to send to the renderer (built from the 6 per-string
+// Returns text ready to send to the renderer (built from the visible per-string
 // inputs if that mode is active, otherwise the raw text input as-is), or
 // '' if nothing was entered -- matching collectFields' "omit if blank" rule.
 // Per-string inputs become compact text like "- - - 5 R 3" (see
@@ -120,7 +145,8 @@ function getJsonOrPerStringValue(prefix) {
     var obj = {};
     STRING_NUMBERS.forEach(function (n) {
       var el = $(prefix + '-string-' + n);
-      var value = el ? el.value.trim() : '';
+      var hidden = el && el.parentNode.classList.contains('hidden');
+      var value = el && !hidden ? el.value.trim() : '';
       if (value !== '') {
         obj[n] = value;
       }
@@ -677,6 +703,7 @@ function populateSingleForm(fields) {
   $('single-notation').value = fields.notation || '';
   $('single-label').value = fields.label || '';
   $('single-tuning').value = fields.tuning || '';
+  syncExtraStringInputs('single');
   $('single-root').value = fields.root || '';
   $('single-transpose').value = fields.transpose !== undefined ? String(fields.transpose) : '';
   $('single-labelPitches').checked = !!fields.labelPitches;
@@ -763,6 +790,7 @@ function populateBulkForm(fields) {
   $('bulk-defs').value = fields.defs || '';
   var defaults = fields.defaults || {};
   $('bulk-tuning').value = defaults.tuning || '';
+  syncExtraStringInputs('bulk');
   $('bulk-labelPitches').checked = !!defaults.labelPitches;
   $('bulk-labelTuning').checked = !!defaults.labelTuning;
   setJsonOrPerStringField('bulk-stringLabels', defaults.stringLabels);
@@ -1255,10 +1283,10 @@ function initSongForm() {
 // Marker rows: shared by Scale chart and Neck diagram mode, both of which
 // render an unbounded list of {string, fret, label, className, finger, shape}
 // markers -- unlike every other multi-value field in this app (all fixed
-// at 6 slots, one per string), this is a genuinely dynamic add/remove-row
+// at one slot per string), this is a genuinely dynamic add/remove-row
 // table rather than a toggle over a fixed set of inputs. Rows have no ids
 // (an arbitrary-length list can't use the "${prefix}-string-N" convention
-// the fixed-6-slot fields use); they're read back purely by class via
+// the per-string fields use); they're read back purely by class via
 // querySelectorAll, scoped to the given form's own "${prefix}-marker-rows"
 // container so Scale chart and Neck diagram keep independent row lists.
 // ---------------------------------------------------------------------------
@@ -1269,7 +1297,7 @@ function createMarkerRow() {
   row.innerHTML =
     '<select class="marker-string">' +
     STRING_NUMBERS.map(function (n) {
-      return '<option value="' + n + '">' + n + '</option>';
+      return '<option value="' + n + '"' + (n === 6 ? ' selected' : '') + '>' + n + '</option>';
     }).join('') +
     '</select>' +
     '<input type="number" class="marker-fret" min="0" step="1" placeholder="3" />' +
@@ -2326,6 +2354,7 @@ document.addEventListener('DOMContentLoaded', function () {
     JSON_OR_PER_STRING_FIELD_NAMES.forEach(function (name) {
       initJsonOrPerStringField(formPrefix + '-' + name);
     });
+    initExtraStringInputs(formPrefix);
   });
   // Note shapes: single-chord-tab-only -- see buildSingleFields' comment.
   initJsonOrPerStringField('single-noteShapes');

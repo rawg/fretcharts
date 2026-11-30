@@ -199,7 +199,7 @@ describe("/chart", () => {
     });
 
     it("400s with a clean message for an invalid mutedStrings value", () => {
-      const { statusCode } = call("/chart", { notes: "6:3", mutedStrings: "7" });
+      const { statusCode } = call("/chart", { notes: "6:3", mutedStrings: "9" });
       expect(statusCode).toBe(400);
     });
 
@@ -414,7 +414,7 @@ describe("/neck", () => {
   });
 
   it("400s with a clean message for an invalid mutedStrings value", () => {
-    const { statusCode } = call("/neck", { notes: "6:3", mutedStrings: "7" });
+    const { statusCode } = call("/neck", { notes: "6:3", mutedStrings: "9" });
     expect(statusCode).toBe(400);
   });
 

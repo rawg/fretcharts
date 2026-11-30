@@ -26,6 +26,11 @@ describe("parseTuning", () => {
     expect(parseTuning("BbEbAbDbGbBb")).toEqual(["Bb", "Eb", "Ab", "Db", "Gb", "Bb"]);
   });
 
+  it("allows up to 8 strings", () => {
+    expect(parseTuning("F#BEADGBE")).toHaveLength(8);
+    expect(() => parseTuning("C#F#BEADGBE")).toThrow('"C#F#BEADGBE" has 9 strings; tunings can have at most 8');
+  });
+
   it("supports a non-6-string tuning (e.g. 7-string, or bass)", () => {
     expect(parseTuning("BEADGBE")).toEqual(["B", "E", "A", "D", "G", "B", "E"]);
     expect(parseTuning("EADG")).toEqual(["E", "A", "D", "G"]);
@@ -92,6 +97,11 @@ describe("pitchLabelsForChord", () => {
     // string 6 (index0, low E) fret 3 -> G; string 5 (index1, A) fret 2 -> B;
     // string 1 (index5, high E) fret 3 -> G.
     expect(labels).toEqual({ 6: "G", 5: "B", 1: "G" });
+  });
+
+  it("labels strings 7 and 8 of an 8-string tuning", () => {
+    const chord: Chord = [2, 2, null, null, null, null, null, null];
+    expect(pitchLabelsForChord(chord, parseTuning("F#BEADGBE"))).toEqual({ 8: "G#", 7: "C#" });
   });
 
   it("never labels an open string", () => {

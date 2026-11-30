@@ -74,12 +74,16 @@ export const COLUMN_TO_FIELD: Record<string, keyof RawChartFields> = {
   "string-label-4": "stringLabel4",
   "string-label-5": "stringLabel5",
   "string-label-6": "stringLabel6",
+  "string-label-7": "stringLabel7",
+  "string-label-8": "stringLabel8",
   "finger-position-1": "fingerPosition1",
   "finger-position-2": "fingerPosition2",
   "finger-position-3": "fingerPosition3",
   "finger-position-4": "fingerPosition4",
   "finger-position-5": "fingerPosition5",
   "finger-position-6": "fingerPosition6",
+  "finger-position-7": "fingerPosition7",
+  "finger-position-8": "fingerPosition8",
 };
 
 const BOOLEAN_FIELDS = new Set<keyof RawChartFields>(["labelPitches", "labelTuning"]);
@@ -484,12 +488,16 @@ function documentFromBulkOptions(options: RunBulkOptions, csvText: string): Chor
     stringLabel4: raw.stringLabel4,
     stringLabel5: raw.stringLabel5,
     stringLabel6: raw.stringLabel6,
+    stringLabel7: raw.stringLabel7,
+    stringLabel8: raw.stringLabel8,
     fingerPosition1: raw.fingerPosition1,
     fingerPosition2: raw.fingerPosition2,
     fingerPosition3: raw.fingerPosition3,
     fingerPosition4: raw.fingerPosition4,
     fingerPosition5: raw.fingerPosition5,
     fingerPosition6: raw.fingerPosition6,
+    fingerPosition7: raw.fingerPosition7,
+    fingerPosition8: raw.fingerPosition8,
   };
   const hasDefaults = Object.values(defaults).some((v) => v !== undefined);
   const stylesheet = raw.stylesheetPath !== undefined ? fs.readFileSync(raw.stylesheetPath, "utf8") : undefined;

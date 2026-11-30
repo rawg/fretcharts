@@ -92,6 +92,13 @@ describe("buildBulkSvg", () => {
     expect(svg).toContain("chord-finger-label-string-1");
   });
 
+  it("supports string-label-7/8 columns for an 8-string tuning", () => {
+    const csv = ["notes,tuning,string-label-8,string-label-7", "2-2-x-x-x-x-x-x,F#BEADGBE,R,5"].join("\n");
+    const svg = buildBulkSvg(csv, {}, 4);
+    expect(svg).toContain(">R<");
+    expect(svg).toContain(">5<");
+  });
+
   it("a per-string column wins over a same-numbered entry in an aggregate column", () => {
     const csv = ['notes,string-labels,string-label-6', '320003,"{""6"":""aggregate""}",override'].join("\n");
     const svg = buildBulkSvg(csv, {}, 4);

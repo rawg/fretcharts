@@ -12,6 +12,7 @@ import type { Chord, Fret } from "./chordparse";
 import {
   ChartLayout,
   ChordChartOptions,
+  StringNumber,
   DotPosition,
   FingerLabelPosition,
   FingerPositions,
@@ -38,10 +39,24 @@ import {
 /** Row positions (1-based, within the visible grid) that always get a fret-number label. */
 const LABELED_ROW_POSITIONS = [1, 3, 5];
 
-/** Guitar frets that get a single neck-inlay marker, centered between strings 3 and 4. */
+/** Guitar frets that get a single neck-inlay marker (see inlayIndexes). */
 const SINGLE_FRET_MARKERS = [3, 5, 7, 9, 15, 17, 19, 21];
-/** Guitar frets that get a double marker, between strings 4-5 and strings 2-3. */
+/** Guitar frets that get a double marker, one string-gap either side of the single's. */
 const DOUBLE_FRET_MARKERS = [12];
+
+/**
+ * Where inlays sit, as array indexes between strings (2.5 = between index 2
+ * and 3). Six strings put a single between strings 3 and 4 and a double
+ * between 4-5 and 2-3, and seven keep that spot. Eight center it, between
+ * strings 4 and 5. Fewer than six keep the guitar's spot relative to
+ * string 1 -- between 3 and 4 -- dropping whichever marker falls off the
+ * neck (a 4-string has no string 5).
+ */
+function inlayIndexes(stringCount: number): { single: number[]; double: number[] } {
+  const center = stringCount >= 6 ? Math.floor((stringCount - 1) / 2) + 0.5 : stringCount - 3.5;
+  const onNeck = (index: number) => index > 0 && index < stringCount - 1;
+  return { single: [center].filter(onNeck), double: [center - 1, center + 1].filter(onNeck) };
+}
 
 function clamp(value: number, min: number, max: number): number {
   if (value < min) return min;
@@ -51,9 +66,8 @@ function clamp(value: number, min: number, max: number): number {
 
 /**
  * Computes neck-inlay-style position markers for whichever of
- * SINGLE_FRET_MARKERS/DOUBLE_FRET_MARKERS fall within the visible grid.
- * String numbers beyond stringCount are silently skipped (e.g. "between
- * strings 4 and 5" doesn't apply to a 4-string instrument).
+ * SINGLE_FRET_MARKERS/DOUBLE_FRET_MARKERS fall within the visible grid,
+ * placed by {@link inlayIndexes}.
  */
 function computeFretMarkers(
   startFret: number,
@@ -62,19 +76,15 @@ function computeFretMarkers(
 ): FretMarkerPosition[] {
   const markers: FretMarkerPosition[] = [];
 
-  const addMarker = (fret: number, stringNumberA: number, stringNumberB: number, kind: "single" | "double") => {
-    if (stringNumberA > stringCount || stringNumberB > stringCount) return;
+  const inlays = inlayIndexes(stringCount);
+  const addMarker = (fret: number, betweenIndex: number, kind: "single" | "double") => {
     const row = fret - startFret - 1;
     if (row < 0 || row >= visibleFrets) return;
-    const betweenIndex = stringCount - (stringNumberA + stringNumberB) / 2;
     markers.push({ row, betweenIndex, kind });
   };
 
-  for (const fret of SINGLE_FRET_MARKERS) addMarker(fret, 3, 4, "single");
-  for (const fret of DOUBLE_FRET_MARKERS) {
-    addMarker(fret, 4, 5, "double");
-    addMarker(fret, 2, 3, "double");
-  }
+  for (const fret of SINGLE_FRET_MARKERS) inlays.single.forEach((i) => addMarker(fret, i, "single"));
+  for (const fret of DOUBLE_FRET_MARKERS) inlays.double.forEach((i) => addMarker(fret, i, "double"));
 
   return markers;
 }
@@ -247,7 +257,7 @@ export interface MarkerLayoutInput {
   stringCount: number;
   markers: NoteMarker[];
   /** Out-of-range string numbers are silently dropped, same scope limit as everywhere else. */
-  mutedStrings?: ReadonlyArray<1 | 2 | 3 | 4 | 5 | 6>;
+  mutedStrings?: ReadonlyArray<StringNumber>;
   label?: string;
   tuningLabels?: readonly string[];
   /** Whether to compute fretRowLabels at all. Defaults to `true` -- pass `false` to omit them entirely. */
@@ -363,7 +373,7 @@ export interface NeckLayoutInput {
   stringCount: number;
   markers: NoteMarker[];
   /** Always rendered regardless of firstFret/lastFret -- muting isn't a fret-range concept. */
-  mutedStrings?: ReadonlyArray<1 | 2 | 3 | 4 | 5 | 6>;
+  mutedStrings?: ReadonlyArray<StringNumber>;
   /** First fret shown. 0 = the nut/open position (the default). */
   firstFret?: number;
   /** Last fret shown. Defaults to firstFret + 12. */
@@ -494,22 +504,13 @@ export function computeNeckLayout(input: NeckLayoutInput): NeckLayout {
   // computeFretMarkers' relative-row math that it's its own small closure
   // here rather than a shared/parameterized function.
   const fretMarkers: NeckFretMarkerPosition[] = [];
-  const addFretMarker = (
-    fret: number,
-    stringNumberA: number,
-    stringNumberB: number,
-    kind: "single" | "double",
-  ): void => {
-    if (stringNumberA > stringCount || stringNumberB > stringCount) return;
+  const inlays = inlayIndexes(stringCount);
+  const addFretMarker = (fret: number, betweenIndex: number, kind: "single" | "double"): void => {
     if (fret < firstFret || fret > lastFret) return;
-    const betweenIndex = stringCount - (stringNumberA + stringNumberB) / 2;
     fretMarkers.push({ fret, betweenIndex, kind });
   };
-  for (const fret of SINGLE_FRET_MARKERS) addFretMarker(fret, 3, 4, "single");
-  for (const fret of DOUBLE_FRET_MARKERS) {
-    addFretMarker(fret, 4, 5, "double");
-    addFretMarker(fret, 2, 3, "double");
-  }
+  for (const fret of SINGLE_FRET_MARKERS) inlays.single.forEach((i) => addFretMarker(fret, i, "single"));
+  for (const fret of DOUBLE_FRET_MARKERS) inlays.double.forEach((i) => addFretMarker(fret, i, "double"));
 
   // Standard inlay frets within [firstFret, lastFret], above string 1/
   // high-E -- labeling every single fret reads as too busy on a wide

@@ -14,7 +14,7 @@
  */
 
 import type { Chord } from "./chordparse";
-import type { StringLabels } from "./types";
+import { MAX_STRINGS, StringLabels, StringNumber } from "./types";
 
 /** The input is not valid tuning notation. */
 export class TuningError extends Error {
@@ -69,6 +69,11 @@ export function parseTuning(text: string): string[] {
     }
     notes.push(letter + accidental);
   }
+  if (notes.length > MAX_STRINGS) {
+    throw new TuningError(
+      `${JSON.stringify(text)} has ${notes.length} strings; tunings can have at most ${MAX_STRINGS}`,
+    );
+  }
   return notes;
 }
 
@@ -107,8 +112,6 @@ export function pitchAt(openNote: string, fret: number, accidental: Accidental =
  * to fretted note markers, matching the "over the dot" label slot they
  * already occupy.
  *
- * String numbers beyond 6 (a >6-string tuning) are silently dropped, same
- * pre-existing scope limit as {@link StringLabels} itself.
  */
 export function pitchLabelsForChord(
   chord: Chord,
@@ -121,8 +124,8 @@ export function pitchLabelsForChord(
     if (fret === null || fret === 0) return;
     const openNote = tuning[index];
     const stringNumber = stringCount - index;
-    if (stringNumber < 1 || stringNumber > 6) return;
-    result[stringNumber as 1 | 2 | 3 | 4 | 5 | 6] = pitchAt(openNote, fret, accidental);
+    if (stringNumber < 1 || stringNumber > MAX_STRINGS) return;
+    result[stringNumber as StringNumber] = pitchAt(openNote, fret, accidental);
   });
   return result;
 }
@@ -132,7 +135,7 @@ export function pitchLabelsForChord(
  * returns a new marker array where every FRETTED marker (`fret > 0`) that
  * doesn't already carry its own explicit `label` gets one computed from
  * its fret against `tuning` (same index order as tuning notation: low/
- * leftmost string first, `marker.string` a 1-6 guitar string number). Open
+ * leftmost string first, `marker.string` a 1-8 guitar string number). Open
  * markers (`fret === 0`, rendered as an open-string glyph) are left
  * untouched -- same "never applied to open strings" rule as
  * pitchLabelsForChord -- and an explicit `label` always wins over its

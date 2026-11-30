@@ -6,12 +6,11 @@
  * duplicate JSON parsing, `--root` merging, or error formatting.
  */
 
-import { StringLabels, FingerPositions, FretBracket, NoteClasses, NoteMarker, NoteShape, NoteShapes } from "./types";
+import { StringLabels, FingerPositions, FretBracket, NoteClasses, NoteMarker, NoteShape, NoteShapes, MAX_STRINGS, StringNumber } from "./types";
 import { parseFingerNumber, parseFingerPositions } from "./fingerPositions";
 import { DEFAULT_TUNING, parseTuning } from "./tuning";
 
-type StringNumber = 1 | 2 | 3 | 4 | 5 | 6;
-const STRING_NUMBERS: readonly StringNumber[] = [1, 2, 3, 4, 5, 6];
+const STRING_NUMBERS: readonly StringNumber[] = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /** Raised for malformed field values that aren't commander's own parsing errors. */
 export class ChartInputError extends Error {
@@ -54,7 +53,7 @@ export interface RawChartFields {
   defsPath?: string;
   /**
    * Per-string overrides for `stringLabels`, one field per guitar string
-   * (`--string-label-1` .. `--string-label-6` / a "string-label-N" CSV
+   * (`--string-label-1` .. `--string-label-8` / a "string-label-N" CSV
    * column). Each wins over a same-numbered entry from `stringLabels` when
    * both are given -- the more specifically-targeted value takes
    * precedence, same spirit as `root` vs. `noteClasses` below but the
@@ -67,13 +66,17 @@ export interface RawChartFields {
   stringLabel4?: string;
   stringLabel5?: string;
   stringLabel6?: string;
-  /** Per-string overrides for `fingerPositions`, same convention/precedence as `stringLabel1`..`stringLabel6`. */
+  stringLabel7?: string;
+  stringLabel8?: string;
+  /** Per-string overrides for `fingerPositions`, same convention/precedence as `stringLabel1`..`stringLabel8`. */
   fingerPosition1?: string;
   fingerPosition2?: string;
   fingerPosition3?: string;
   fingerPosition4?: string;
   fingerPosition5?: string;
   fingerPosition6?: string;
+  fingerPosition7?: string;
+  fingerPosition8?: string;
   /**
    * Raw JSON text for scale-chart mode: an array of NoteMarker-shaped
    * objects, e.g. `--notes`. Named `markersJson` rather than `notes` --
@@ -112,7 +115,7 @@ export interface ResolvedChartFields {
   defsText?: string;
   defsPath?: string;
   markers?: NoteMarker[];
-  mutedStrings?: (1 | 2 | 3 | 4 | 5 | 6)[];
+  mutedStrings?: (StringNumber)[];
   labelFrets?: boolean;
   brackets?: FretBracket[];
 }
@@ -140,6 +143,8 @@ export function resolveChartFields(raw: RawChartFields): ResolvedChartFields {
     raw.stringLabel4,
     raw.stringLabel5,
     raw.stringLabel6,
+    raw.stringLabel7,
+    raw.stringLabel8,
   ]);
   if (Object.keys(stringLabelOverrides).length > 0) {
     // Per-string flags/columns win over a same-numbered entry from the
@@ -157,6 +162,8 @@ export function resolveChartFields(raw: RawChartFields): ResolvedChartFields {
     raw.fingerPosition4,
     raw.fingerPosition5,
     raw.fingerPosition6,
+    raw.fingerPosition7,
+    raw.fingerPosition8,
   ];
   const fingerPositionOverrides: FingerPositions = {};
   STRING_NUMBERS.forEach((stringNumber, i) => {
@@ -177,7 +184,7 @@ export function resolveChartFields(raw: RawChartFields): ResolvedChartFields {
   if (raw.root !== undefined) {
     const rootClasses: NoteClasses = {};
     for (const stringNumber of parseStringNumberList(raw.root, "root")) {
-      rootClasses[stringNumber as 1 | 2 | 3 | 4 | 5 | 6] = "root";
+      rootClasses[stringNumber as StringNumber] = "root";
     }
     // root wins as a default, but an explicit noteClasses entry for the
     // same string overrides it.
@@ -189,14 +196,14 @@ export function resolveChartFields(raw: RawChartFields): ResolvedChartFields {
     const parsed = parsePerStringText(raw.noteShapes, "note-shapes", stringCount);
     noteShapes = {};
     for (const [key, value] of Object.entries(parsed)) {
-      noteShapes[Number(key) as 1 | 2 | 3 | 4 | 5 | 6] = parseNoteShape(value, `note-shapes string ${key}`);
+      noteShapes[Number(key) as StringNumber] = parseNoteShape(value, `note-shapes string ${key}`);
     }
   }
 
   const markers = raw.markersJson !== undefined ? parseNoteMarkers(raw.markersJson) : undefined;
   const mutedStrings =
     raw.mutedStrings !== undefined
-      ? (parseStringNumberList(raw.mutedStrings, "muted") as (1 | 2 | 3 | 4 | 5 | 6)[])
+      ? (parseStringNumberList(raw.mutedStrings, "muted") as (StringNumber)[])
       : undefined;
 
   return {
@@ -368,8 +375,8 @@ function parseStringNumberList(text: string, fieldName: string): number[] {
   }
   return parts.map((p) => {
     const n = Number(p);
-    if (!Number.isInteger(n) || n < 1 || n > 6) {
-      throw new ChartInputError(`invalid string number ${JSON.stringify(p)} in ${fieldName}: must be 1-6`);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_STRINGS) {
+      throw new ChartInputError(`invalid string number ${JSON.stringify(p)} in ${fieldName}: must be 1-${MAX_STRINGS}`);
     }
     return n;
   });
@@ -428,8 +435,8 @@ export function noteMarkersFromArray(items: unknown[]): NoteMarker[] {
     const el = item as Record<string, unknown>;
 
     const stringNumber = Number(el.string);
-    if (!Number.isInteger(stringNumber) || stringNumber < 1 || stringNumber > 6) {
-      throw new ChartInputError(`notes[${i}]: invalid string number ${JSON.stringify(el.string)}: must be 1-6`);
+    if (!Number.isInteger(stringNumber) || stringNumber < 1 || stringNumber > MAX_STRINGS) {
+      throw new ChartInputError(`notes[${i}]: invalid string number ${JSON.stringify(el.string)}: must be 1-${MAX_STRINGS}`);
     }
 
     const fret = Number(el.fret);
@@ -447,7 +454,7 @@ export function noteMarkersFromArray(items: unknown[]): NoteMarker[] {
     const finger = el.finger !== undefined ? parseFingerNumber(el.finger, `notes[${i}]`) : undefined;
 
     return {
-      string: stringNumber as 1 | 2 | 3 | 4 | 5 | 6,
+      string: stringNumber as StringNumber,
       fret,
       label: el.label as string | undefined,
       className: el.className as string | undefined,
@@ -492,8 +499,8 @@ function parseNoteMarkersCompact(text: string): NoteMarker[] {
     const [stringText, fretText, labelText, classNameText, fingerText, shapeText] = fields;
 
     const stringNumber = Number(stringText);
-    if (!Number.isInteger(stringNumber) || stringNumber < 1 || stringNumber > 6) {
-      throw new ChartInputError(`notes[${i}]: invalid string number ${JSON.stringify(stringText)}: must be 1-6`);
+    if (!Number.isInteger(stringNumber) || stringNumber < 1 || stringNumber > MAX_STRINGS) {
+      throw new ChartInputError(`notes[${i}]: invalid string number ${JSON.stringify(stringText)}: must be 1-${MAX_STRINGS}`);
     }
 
     const fret = Number(fretText);
@@ -507,7 +514,7 @@ function parseNoteMarkersCompact(text: string): NoteMarker[] {
     const shape = shapeText ? parseNoteShape(shapeText, `notes[${i}]`) : undefined;
 
     return {
-      string: stringNumber as 1 | 2 | 3 | 4 | 5 | 6,
+      string: stringNumber as StringNumber,
       fret,
       label,
       className,
@@ -538,7 +545,7 @@ export function stringifyNoteMarkersCompact(markers: NoteMarker[]): string {
 }
 
 /**
- * Collects a fixed-order [string1, string2, ..., string6] tuple of raw
+ * Collects a fixed-order [string1, string2, ..., string8] tuple of raw
  * per-string values (as read off `--string-label-N`/`--finger-position-N`
  * flags, in that order) into a StringLabels-shaped object, skipping
  * whichever strings weren't given.
