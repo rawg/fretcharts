@@ -23,8 +23,8 @@ describe("parseFingerPositions", () => {
       expect(() => parseFingerPositions("[1,2,3]")).toThrow(FingerPositionError);
     });
 
-    it("rejects a string number outside 1-6", () => {
-      expect(() => parseFingerPositions('{"7":"1"}')).toThrow(FingerPositionError);
+    it("rejects a string number outside 1-8", () => {
+      expect(() => parseFingerPositions('{"9":"1"}')).toThrow(FingerPositionError);
       expect(() => parseFingerPositions('{"0":"1"}')).toThrow(FingerPositionError);
     });
 

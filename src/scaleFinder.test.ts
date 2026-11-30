@@ -145,16 +145,23 @@ describe("findScaleNotes", () => {
     const scale = parseScale("A minor");
     expect(() => findScaleNotes(scale, { strings: [1, 7] })).toThrow("strings must be within 1-6 for a 6-string tuning");
     expect(() => findScaleNotes(scale, { tuning: parseTuning("EADG"), strings: [1, 5] })).toThrow(/1-4 for a 4-string/);
-    expect(() => findScaleNotes(scale, { tuning: parseTuning("BEADGBE"), strings: [1, 7] })).toThrow(/six highest/);
+    expect(() => findScaleNotes(scale, { tuning: parseTuning("BEADGBE"), strings: [1, 8] })).toThrow(/1-7 for a 7-string/);
     expect(() => findScaleNotes(scale, { frets: [0, 25] })).toThrow("frets must be within 0-24");
     expect(() => findScaleNotes(parseScale("C D"), { strings: [1, 1], frets: [1, 1] })).toThrow(
       "no notes of C D fall on strings 1, frets 1",
     );
   });
 
-  it("limits a 7-string tuning to its six highest strings by default", () => {
-    const result = findScaleNotes(parseScale("B minor"), { tuning: parseTuning("BEADGBE"), frets: [0, 0] });
-    expect(result.strings).toEqual([1, 6]);
+  it("searches every string of a 7- or 8-string tuning", () => {
+    const seven = findScaleNotes(parseScale("B minor"), { tuning: parseTuning("BEADGBE"), frets: [0, 0] });
+    expect(seven.strings).toEqual([1, 7]);
+    expect(seven.markers[0]).toEqual({ string: 7, fret: 0, label: "R", className: "root" });
+    const eight = findScaleNotes(parseScale("F# minor"), { tuning: parseTuning("F#BEADGBE"), strings: [8, 8], frets: [0, 2] });
+    expect(eight.markers).toEqual([
+      { string: 8, fret: 0, label: "R", className: "root" },
+      { string: 8, fret: 2, label: "2" },
+    ]);
+    expect(buildDocument(scaleDocument(eight, { tuning: "F#BEADGBE" }), ".").svg).toMatch(/^<svg/);
   });
 });
 

@@ -393,6 +393,21 @@ describe("computeLayout", () => {
       expect(layout.fretMarkers).toHaveLength(2);
     });
 
+    it("keeps a 7-string's markers where a 6-string has them, and centers an 8-string's", () => {
+      const seven = computeLayout([12, null, null, null, null, null, 15]);
+      expect(seven.fretMarkers).toEqual([
+        { row: 3, betweenIndex: 3.5, kind: "single" }, // fret 15, between strings 3 and 4
+        { row: 0, betweenIndex: 2.5, kind: "double" }, // fret 12, between 4-5
+        { row: 0, betweenIndex: 4.5, kind: "double" }, // and between 2-3
+      ]);
+      const eight = computeLayout([12, null, null, null, null, null, null, 15]);
+      expect(eight.fretMarkers).toEqual([
+        { row: 3, betweenIndex: 3.5, kind: "single" }, // fret 15, between strings 4 and 5
+        { row: 0, betweenIndex: 2.5, kind: "double" }, // fret 12, between 5-6
+        { row: 0, betweenIndex: 4.5, kind: "double" }, // and between 3-4
+      ]);
+    });
+
     it("is computed purely from the visible fret range, independent of what's actually fretted", () => {
       // All-muted: startFret still defaults to 0, visibleFrets to 4 (frets
       // 1-4 shown), so the fret-3 marker still applies even though nothing

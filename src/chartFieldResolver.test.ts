@@ -114,8 +114,28 @@ describe("resolveChartFields", () => {
     expect(resolved.noteClasses).toEqual({ 6: "highlight" });
   });
 
+  it("accepts strings 7 and 8 for an 8-string tuning, in every per-string field", () => {
+    const resolved = resolveChartFields({
+      tuning: "F#BEADGBE",
+      root: "8",
+      stringLabels: "8:R 7:5",
+      fingerPositions: '{"8":"1"}',
+      stringLabel7: "b7",
+      fingerPosition7: "3",
+      noteShapes: "8:square",
+      markersJson: "8:2:R;7:4",
+      mutedStrings: "7",
+    });
+    expect(resolved.noteClasses).toEqual({ 8: "root" });
+    expect(resolved.stringLabels).toEqual({ 8: "R", 7: "b7" });
+    expect(resolved.fingerPositions).toEqual({ 8: 1, 7: 3 });
+    expect(resolved.noteShapes).toEqual({ 8: "square" });
+    expect(resolved.markers?.map((m) => m.string)).toEqual([8, 7]);
+    expect(resolved.mutedStrings).toEqual([7]);
+  });
+
   it("rejects an out-of-range root string number", () => {
-    expect(() => resolveChartFields({ root: "7" })).toThrow(ChartInputError);
+    expect(() => resolveChartFields({ root: "9" })).toThrow(ChartInputError);
   });
 
   it("rejects empty root", () => {
@@ -208,7 +228,7 @@ describe("resolveChartFields", () => {
 
     it("rejects a missing or out-of-range string number", () => {
       expect(() => resolveChartFields({ markersJson: "[{}]" })).toThrow(ChartInputError);
-      expect(() => resolveChartFields({ markersJson: '[{"string":7,"fret":3}]' })).toThrow(ChartInputError);
+      expect(() => resolveChartFields({ markersJson: '[{"string":9,"fret":3}]' })).toThrow(ChartInputError);
     });
 
     it("rejects a missing or negative fret", () => {
@@ -307,7 +327,7 @@ describe("resolveChartFields", () => {
     });
 
     it("rejects an out-of-range string number", () => {
-      expect(() => resolveChartFields({ markersJson: "7:3" })).toThrow(ChartInputError);
+      expect(() => resolveChartFields({ markersJson: "9:3" })).toThrow(ChartInputError);
     });
 
     it("rejects a negative fret", () => {
@@ -367,7 +387,7 @@ describe("resolveChartFields", () => {
     });
 
     it("rejects an out-of-range string number", () => {
-      expect(() => resolveChartFields({ mutedStrings: "7" })).toThrow(ChartInputError);
+      expect(() => resolveChartFields({ mutedStrings: "9" })).toThrow(ChartInputError);
     });
 
     it("rejects empty input", () => {
@@ -391,7 +411,7 @@ describe("noteMarkersFromArray (exported for document.ts's native-YAML-list note
   });
 
   it("rejects an out-of-range string number, same message shape as the JSON-text path", () => {
-    expect(() => noteMarkersFromArray([{ string: 7, fret: 3 }])).toThrow(ChartInputError);
+    expect(() => noteMarkersFromArray([{ string: 9, fret: 3 }])).toThrow(ChartInputError);
   });
 
   it("rejects a non-object element", () => {

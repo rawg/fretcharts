@@ -14,7 +14,7 @@ import {
   parseChord,
 } from "./chordparse";
 import { computeLayout, computeMarkerLayout, computeNeckLayout } from "./layout";
-import { ChartLayout, ChordChartOptions, LayoutError, FretBracket, NeckLayout, NoteMarker } from "./types";
+import { ChartLayout, ChordChartOptions, LayoutError, FretBracket, NeckLayout, NoteMarker, StringNumber } from "./types";
 import { renderSvg, SvgRenderOptions } from "./render/svg";
 import { renderNeckSvg, NeckSvgRenderOptions } from "./render/neckSvg";
 import { renderPng } from "./render/png";
@@ -73,7 +73,7 @@ export interface RenderChartOptions extends ChordChartOptions {
    * Scale-chart mode only. A string listed here renders "x" and silently
    * drops any marker in `notes` targeting the same string.
    */
-  mutedStrings?: (1 | 2 | 3 | 4 | 5 | 6)[];
+  mutedStrings?: (StringNumber)[];
   /**
    * Scale-chart mode only (chord-notation mode ignores this): whether to
    * show a fret-number label to the right of the grid's 1st, 3rd, and
@@ -233,7 +233,7 @@ export interface NeckDiagramOptions {
    * `notes` targeting the same string. Same convention as
    * {@link RenderChartOptions.mutedStrings}.
    */
-  mutedStrings?: (1 | 2 | 3 | 4 | 5 | 6)[];
+  mutedStrings?: (StringNumber)[];
   /**
    * Tuning notation (e.g. "DADGBE"), low string first. Its length
    * determines the diagram's string count. Defaults to standard EADGBE.

@@ -86,6 +86,7 @@ function loadApp(url, { lastTab = 'tab-single' } = {}) {
     window.JSON_OR_PER_STRING_FIELD_NAMES.forEach(function (name) {
       window.initJsonOrPerStringField(formPrefix + '-' + name);
     });
+    window.initExtraStringInputs(formPrefix);
   });
   ['single', 'bulk', 'triads', 'scale', 'scalefinder', 'neck'].forEach(function (formPrefix) {
     window.initThemePicker(formPrefix);
@@ -844,6 +845,53 @@ describe('web UI: per-string labels', () => {
 
     const text = await clickDownload(window, 'single');
     expect(window.DocumentSync.parse(text).fields.stringLabels).toBe('-|R|5|sus 4');
+  });
+});
+
+describe('web UI: strings 7 and 8', () => {
+  const extra = (window, id) => window.document.getElementById(id).parentNode.classList.contains('hidden');
+
+  it('shows string 7 and 8 inputs only while the tuning has that many strings', () => {
+    const window = loadApp();
+    const tuning = window.document.getElementById('single-tuning');
+    expect(extra(window, 'single-stringLabels-string-7')).toBe(true);
+    expect(extra(window, 'single-noteShapes-string-8')).toBe(true);
+
+    tuning.value = 'BEADGBE';
+    tuning.dispatchEvent(new window.Event('input'));
+    expect(extra(window, 'single-stringLabels-string-7')).toBe(false);
+    expect(extra(window, 'single-stringLabels-string-8')).toBe(true);
+    expect(extra(window, 'bulk-stringLabels-string-7')).toBe(true);
+
+    tuning.value = 'F#BEADGBE';
+    tuning.dispatchEvent(new window.Event('input'));
+    expect(extra(window, 'single-fingerPositions-string-8')).toBe(false);
+  });
+
+  it('sends strings 7 and 8, and ignores them once hidden again', async () => {
+    const window = loadApp();
+    const doc = window.document;
+    const tuning = doc.getElementById('single-tuning');
+    doc.getElementById('single-notation').value = '2-2-x-x-x-x-x-x';
+    tuning.value = 'F#BEADGBE';
+    tuning.dispatchEvent(new window.Event('input'));
+    doc.getElementById('single-stringLabels-string-8').value = 'R';
+    doc.getElementById('single-stringLabels-string-7').value = '5';
+    expect(window.DocumentSync.parse(await clickDownload(window, 'single')).fields.stringLabels).toBe('8:R 7:5');
+
+    doc.getElementById('single-notation').value = '320003';
+    tuning.value = '';
+    tuning.dispatchEvent(new window.Event('input'));
+    doc.getElementById('single-stringLabels-string-1').value = '3';
+    expect(window.DocumentSync.parse(await clickDownload(window, 'single')).fields.stringLabels).toBe('1:3');
+  });
+
+  it('offers strings 1-8 in marker rows, defaulting to 6', () => {
+    const window = loadApp();
+    window.document.getElementById('scale-add-marker').click();
+    const select = window.document.querySelector('#scale-marker-rows .marker-string');
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(['8', '7', '6', '5', '4', '3', '2', '1']);
+    expect(select.value).toBe('6');
   });
 });
 

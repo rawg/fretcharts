@@ -18,7 +18,7 @@
 import * as fs from "fs";
 import { Command, CommanderError, InvalidArgumentError } from "commander";
 import { ChordParseError } from "./chordparse";
-import { LayoutError } from "./types";
+import { LayoutError, MAX_STRINGS, StringNumber } from "./types";
 import { TuningError, parseTuning, DEFAULT_TUNING } from "./tuning";
 import {
   ChartInputError,
@@ -110,12 +110,16 @@ interface RawCliOptions {
   stringLabel4?: string;
   stringLabel5?: string;
   stringLabel6?: string;
+  stringLabel7?: string;
+  stringLabel8?: string;
   fingerPosition1?: string;
   fingerPosition2?: string;
   fingerPosition3?: string;
   fingerPosition4?: string;
   fingerPosition5?: string;
   fingerPosition6?: string;
+  fingerPosition7?: string;
+  fingerPosition8?: string;
   notes?: string;
   muted?: string;
   neck?: boolean;
@@ -162,12 +166,16 @@ const OTHER_FIELD_OPTION_NAMES = [
   "stringLabel4",
   "stringLabel5",
   "stringLabel6",
+  "stringLabel7",
+  "stringLabel8",
   "fingerPosition1",
   "fingerPosition2",
   "fingerPosition3",
   "fingerPosition4",
   "fingerPosition5",
   "fingerPosition6",
+  "fingerPosition7",
+  "fingerPosition8",
 ] as const;
 
 /** Converts a commander camelCase attribute name back to its "--kebab-case" flag spelling, for error messages -- e.g. "stringLabel1" -> "string-label-1". */
@@ -203,7 +211,9 @@ function buildProgram(): Command {
       "--string-labels <labels>",
       'optional per-string label text: one per string, low E first, "-" for none ("- - - 5 R 3"); ' +
         'string:label pairs ("3:b3 1:R", 6=low E .. 1=high E); or a JSON object (\'{"3":"b3"}\'). ' +
-        'Separate with "|" instead of spaces for a label with a space in it. See also --string-label-1..--string-label-6 ' +
+        'Separate with "|" instead of spaces for a label with a space in it. See also --string-label-1..--string-label-8 ' +
+        'Separate with "|" instead of spaces for a label with a space in it. See also --string-label-1..--string-label-7 ' +
+        'Separate with "|" instead of spaces for a label with a space in it. See also --string-label-1..--string-label-8 ' +
         "to set/override just one string at a time; those win when both are given for the same string.",
     )
     .option(
@@ -211,7 +221,9 @@ function buildProgram(): Command {
       "optional finger numbers (1-5), never shown for open/muted strings. Either a JSON object " +
         'keyed by string number, e.g. \'{"6":"1"}\', or chord-notation-style shorthand, e.g. ' +
         '"xx0321" (finger notation: "x"/"0" = no finger, digit = finger number). See also ' +
-        "--finger-position-1..--finger-position-6 to set/override just one string at a time; " +
+        "--finger-position-1..--finger-position-8 to set/override just one string at a time; " +
+        "--finger-position-1..--finger-position-7 to set/override just one string at a time; " +
+        "--finger-position-1..--finger-position-8 to set/override just one string at a time; " +
         "those win when both are given for the same string.",
     )
     .option(
@@ -408,11 +420,11 @@ function buildProgram(): Command {
     .exitOverride();
 
   // --string-label-N/--finger-position-N, one pair per guitar string --
-  // generated rather than 12 near-identical .option() calls. Commander
-  // camelCases these to stringLabel1..6/fingerPosition1..6 on .opts(),
+  // generated rather than 16 near-identical .option() calls. Commander
+  // camelCases these to stringLabel1..8/fingerPosition1..8 on .opts(),
   // matching RawChartFields exactly (verified: "--string-label-1" ->
   // "stringLabel1", not e.g. "stringLabel-1" or "stringLabel_1").
-  for (const n of [1, 2, 3, 4, 5, 6] as const) {
+  for (let n = 1; n <= MAX_STRINGS; n++) {
     program.option(
       `--string-label-${n} <text>`,
       `set/override just string ${n}'s label (see --string-labels)`,
@@ -471,12 +483,16 @@ export function parseArgs(argv: string[]): CliOptions {
     stringLabel4: opts.stringLabel4,
     stringLabel5: opts.stringLabel5,
     stringLabel6: opts.stringLabel6,
+    stringLabel7: opts.stringLabel7,
+    stringLabel8: opts.stringLabel8,
     fingerPosition1: opts.fingerPosition1,
     fingerPosition2: opts.fingerPosition2,
     fingerPosition3: opts.fingerPosition3,
     fingerPosition4: opts.fingerPosition4,
     fingerPosition5: opts.fingerPosition5,
     fingerPosition6: opts.fingerPosition6,
+    fingerPosition7: opts.fingerPosition7,
+    fingerPosition8: opts.fingerPosition8,
     markersJson: opts.notes,
     mutedStrings: opts.muted,
     bracketsText: opts.brackets,
@@ -577,7 +593,7 @@ function errorMessage(err: unknown): string {
 }
 
 /** Comma-joins a resolved string-number list back into --root/--muted's raw text form, or undefined if empty. */
-function joinStringNumbers(nums: readonly (1 | 2 | 3 | 4 | 5 | 6)[] | undefined): string | undefined {
+function joinStringNumbers(nums: readonly (StringNumber)[] | undefined): string | undefined {
   return nums && nums.length > 0 ? nums.join(",") : undefined;
 }
 

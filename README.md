@@ -87,13 +87,13 @@ fretcharts [options] [notation]
 |---|---|
 | `--label <text>` | Chart title, rendered above the grid. |
 | `--string-labels <labels>` | Per-string labels rendered over the dot of a fretted note, e.g. `"- - - 5 R 3"` or `"3:b3"`. See [Per-string values](#per-string-values) for the forms. Silently ignored for open/muted strings. |
-| `--string-label-1` .. `--string-label-6 <text>` | Set (or override) just one string's label at a time, e.g. `--string-label-6 R`. Wins over a same-numbered entry in `--string-labels` when both are given. |
+| `--string-label-1` .. `--string-label-8 <text>` | Set (or override) just one string's label at a time, e.g. `--string-label-6 R`. Wins over a same-numbered entry in `--string-labels` when both are given. |
 | `--finger-positions <value>` | Finger numbers (1–5) rendered below the bottom-most fret, under their string. Either a JSON object keyed by string number (`'{"6":"1"}'`) or chord-notation-style shorthand where digits are finger numbers instead of frets (`"xx0321"` → string 3 = finger 3, string 2 = finger 2, string 1 = finger 1). Never applied to open/muted strings. |
-| `--finger-position-1` .. `--finger-position-6 <n>` | Set (or override) just one string's finger number (1–5) at a time, e.g. `--finger-position-6 3`. Wins over a same-numbered entry in `--finger-positions` when both are given. |
+| `--finger-position-1` .. `--finger-position-8 <n>` | Set (or override) just one string's finger number (1–5) at a time, e.g. `--finger-position-6 3`. Wins over a same-numbered entry in `--finger-positions` when both are given. |
 | `--note-classes <classes>` | Adds a custom CSS class to a string's sounding note (a fretted dot or an open-string circle — never a muted string), e.g. `"3:root"`. Same [per-string](#per-string-values) forms as `--string-labels`. Pairs with `--stylesheet` to style something like "the root note" consistently across many charts even as its string position varies between inversions. |
 | `--root <strings>` | Shorthand for `--note-classes` that tags the given string(s) with the `root` class — a single string number (`"6"`) or a comma-separated list (`"4,2"`, whitespace ignored). `--note-classes` wins over `--root` if both target the same string. |
 | `--note-shapes <shapes>` | Sets a string's sounding fretted note to `"circle"` (the default), `"square"`, `"triangle"`, or `"diamond"`, e.g. `"3:square"`. Same [per-string](#per-string-values) forms as `--string-labels`. Only applies to a fretted dot, never an open-string circle or a muted string's glyph. |
-| `--tuning <notation>` | Tuning, low string first, e.g. `"DADGBE"` (drop D) or `"BEADF#B"` (baritone B). Each note is a capital letter A–G optionally followed by `b` (flat) or `#` (sharp). The tuning's length sets the chord's string count. Defaults to standard `EADGBE`. |
+| `--tuning <notation>` | Tuning, low string first, e.g. `"DADGBE"` (drop D) or `"BEADF#B"` (baritone B). Each note is a capital letter A–G optionally followed by `b` (flat) or `#` (sharp). The tuning's length sets the chord's string count, up to 8 strings (e.g. `"F#BEADGBE"`); string numbers everywhere run 1 (highest) to the tuning's lowest. Defaults to standard `EADGBE`. |
 | `--label-pitches` | Auto-labels each fretted note with its computed pitch (e.g. `"F#"`), using `--tuning`. Never applied to open strings. An explicit `--string-labels` entry for a string wins over its computed pitch. Also works in scale-chart/neck-diagram mode (`--notes`), where a marker's own explicit label wins the same way. |
 | `--label-tuning` | Labels *every* string with its open pitch from `--tuning`, above the mute/open indicators and below the chart title. Unlike `--label-pitches`, this applies unconditionally — it shows what the string is tuned to, not what's currently sounding. |
 | `--no-label-frets` | Scale-chart/neck-diagram mode only (`--notes`): omit fret-number reference labels — **on by default**. In scale-chart mode these sit to the right of the grid's 1st/3rd/(5th) rows, same placement as chord-notation mode's own (non-optional) fret labels. In neck-diagram mode, labels appear above the neck, over string 1/high-E, at the standard inlay frets (3/5/7/9/12/etc.) within `[--first-fret, --last-fret]` plus `--first-fret` itself, regardless of whether the diagram starts at the nut. See [Neck diagrams](#neck-diagrams) below. |
@@ -446,8 +446,8 @@ centered above it — separate from each chart's own `label`.
 Each column heading names a parameter, matching the CLI flags above minus
 their `--` prefix (`string-labels`, `finger-positions`, `note-classes`,
 `note-shapes`, `root`, `tuning`, `label-pitches`, `label-tuning`,
-`stylesheet`, `label`, and the per-string `string-label-1`..`string-label-6`/
-`finger-position-1`..`finger-position-6` columns — same "wins over a
+`stylesheet`, `label`, and the per-string `string-label-1`..`string-label-8`/
+`finger-position-1`..`finger-position-8` columns — same "wins over a
 same-numbered entry in the aggregate column" precedence as their CLI
 equivalents). Chord notation has no named flag on the command line, so its
 column must be called **`notes`** — this is the only required column.
@@ -607,7 +607,7 @@ Each note is labeled with its interval from the root, and roots get the
 
 | Option | Description |
 |---|---|
-| `--strings <range>` | Strings to search, e.g. `"1-4"` or `"3"` (1 = highest). Default: all. Scale charts only show strings 1-6, so a 7-string tuning searches its six highest. |
+| `--strings <range>` | Strings to search, e.g. `"1-4"` or `"3"` (1 = highest). Default: all. |
 | `--frets <range>` | Frets to search, e.g. `"5-8"`. `0` includes the open strings. Default `0-12`; up to fret 24. |
 | `--tuning <notation>` | Same as `fretcharts --tuning`. |
 | `--note-labels <kind>` | `intervals` (the default: `R`, `b3`, `5`, ...), `notes` (`A`, `C`, `D`, ...), or `none`. |
