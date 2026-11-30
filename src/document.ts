@@ -160,7 +160,7 @@ export interface SongDocument {
   transpose?: number;
   /** Spelling for transposed chords. Default: guessed from the new key. */
   accidentals?: "sharp" | "flat";
-  /** Default output format; an output path's .tex/.cho extension overrides it. Default "latex". */
+  /** Default output format; an output path's .tex/.cho/.txt extension overrides it. Default "latex". */
   format?: SongFormat;
   output?: string;
 }
@@ -676,7 +676,7 @@ export function songDocumentText(doc: SongDocument, format?: SongFormat): string
 }
 
 /**
- * Writes a song document's text to stdout or `outputPath`. A .tex/.cho
+ * Writes a song document's text to stdout or `outputPath`. A .tex/.cho/.txt
  * extension picks the format; any other extension uses the document's
  * own `format`. Image extensions are refused, since there's nothing to draw.
  */

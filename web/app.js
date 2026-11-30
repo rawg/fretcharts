@@ -1012,7 +1012,8 @@ function initScaleFinderForm() {
 // chords to the Triads tab, the way Triads hands its CSV to Chord sheet.
 // ---------------------------------------------------------------------------
 
-var SONG_FILE_EXTENSIONS = { latex: '.tex', chordpro: '.cho' };
+var SONG_FILE_EXTENSIONS = { latex: '.tex', chordpro: '.cho', text: '.txt' };
+var SONG_FORMAT_NAMES = { latex: 'LaTeX', chordpro: 'ChordPro', text: 'Text' };
 
 // The most recent successful conversion's data, or null.
 var lastSong = null;
@@ -1064,7 +1065,7 @@ function populateSongForm(fields) {
   $('song-transpose').value = str(fields.transpose);
   $('song-accidentals').value = fields.accidentals === 'sharp' || fields.accidentals === 'flat' ? fields.accidentals : '';
   $('song-text').value = str(fields.text);
-  var format = fields.format === 'chordpro' ? 'chordpro' : 'latex';
+  var format = SONG_FILE_EXTENSIONS.hasOwnProperty(fields.format) ? fields.format : 'latex';
   $('form-song').querySelector('input[name="songFormat"][value="' + format + '"]').checked = true;
   convertSongForm();
 }
@@ -1079,7 +1080,8 @@ function songFileName(data) {
 }
 
 // Fills a container with a SongSheet (src/songsheet.ts): title, credits,
-// then each section's lines. A line is a row of segments, each a chord
+// then each section's lines. Notes are italic remarks, and a verbatim
+// section (a tab, LilyPond) is preformatted text. A line is a row of segments, each a chord
 // stacked over the lyrics that start under it, so chords stay over the
 // right syllable in any font and when the line wraps. Segments are split
 // further at spaces, so a long line can wrap between any two words.
@@ -1095,6 +1097,7 @@ function renderSongSheet(container, sheet) {
   if (sheet.title) container.appendChild(el('h2', 'song-sheet-title', sheet.title));
   if (sheet.artist) container.appendChild(el('p', 'song-sheet-artist', sheet.artist));
   var meta = [];
+  if (sheet.key) meta.push('Key of ' + sheet.key);
   if (sheet.capo) meta.push('Capo ' + sheet.capo);
   if (sheet.meter) meta.push(sheet.meter);
   if (meta.length > 0) container.appendChild(el('p', 'song-sheet-meta', meta.join(' \u00b7 ')));
@@ -1108,7 +1111,21 @@ function renderSongSheet(container, sheet) {
       return;
     }
     if (section.label) sectionEl.appendChild(el('p', 'song-sheet-label', section.label));
+    // A tab or LilyPond block: its lines as written, in a monospace font.
+    if (section.kind === 'verbatim') {
+      sectionEl.appendChild(el('pre', 'song-sheet-verbatim', section.lines.map(function (segments) {
+        return segments.map(function (seg) {
+          return seg.text;
+        }).join('');
+      }).join('\n')));
+      container.appendChild(sectionEl);
+      return;
+    }
     section.lines.forEach(function (segments) {
+      if (segments.length === 1 && segments[0].note) {
+        sectionEl.appendChild(el('p', 'song-sheet-note', segments[0].text));
+        return;
+      }
       var lineEl = el('div', 'song-sheet-line');
       var hasChords = segments.some(function (seg) {
         return seg.chord !== undefined;
@@ -1172,7 +1189,7 @@ function setSongResult(data) {
     renderSongSheet(sheetEl, data.sheet);
     show(sheetEl);
     show($('song-view-bar'));
-    $('song-source-label').textContent = data.format === 'chordpro' ? 'ChordPro' : 'LaTeX';
+    $('song-source-label').textContent = SONG_FORMAT_NAMES[data.format];
   } else {
     sheetEl.innerHTML = '';
     hide(sheetEl);

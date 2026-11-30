@@ -54,14 +54,14 @@ function buildProgram(): Command {
   return new Command()
     .name("fretcharts-song")
     .description(
-      "Convert a chords-over-lyrics text file to LaTeX (for the songs package) or ChordPro, " +
-        "or list the chords it uses.",
+      "Convert a song (chords over lyrics, ChordPro, or songs-package LaTeX) to LaTeX, ChordPro, " +
+        "or chords-over-lyrics text, or list the chords it uses.",
     )
     .version(VERSION)
-    .argument("[file]", 'chords-over-lyrics text file, or a type: song .yaml/.json file; omit or use "-" to read text from stdin')
+    .argument("[file]", 'song file (chords over lyrics, ChordPro, or LaTeX), or a type: song .yaml/.json file; omit or use "-" to read text from stdin')
     .option(
       "--format <format>",
-      `output format: ${SONG_FORMATS.join(", ")}. Default: from --output's extension (.tex, .cho), else latex`,
+      `output format: ${SONG_FORMATS.join(", ")}. Default: from --output's extension (.tex, .cho, .txt), else latex`,
     )
     .option("--title <title>", 'song title; overrides a "# Title" line in the input')
     .option("--artist <artist>", "artist or composer")

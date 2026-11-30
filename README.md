@@ -618,8 +618,11 @@ Each note is labeled with its interval from the root, and roots get the
 
 `fretcharts-song` converts a plain-text song, chords written over lyrics,
 into LaTeX for the [`songs`](https://songs.sourceforge.net/) package or into
-[ChordPro](https://www.chordpro.org/). It can also list the chords a song
-uses.
+[ChordPro](https://www.chordpro.org/), or back into plain text with the
+chords over the lyrics, the fixed-width layout chord sites use. It reads
+ChordPro and LaTeX too (see [ChordPro input](#chordpro-input) and
+[LaTeX input](#latex-input)), so it can convert between any of the three or
+transpose a song in place. It can also list the chords a song uses.
 
 ```text
 # Will the Circle Be Unbroken?
@@ -642,6 +645,7 @@ fretcharts-song circle.txt --format chordpro --transpose 2
 fretcharts-song circle.txt --format chords        # G G7 C
 cat circle.txt | fretcharts-song --meter 3/4      # reads stdin with no file, or "-"
 fretcharts-song circle.txt --output circle.cho    # ChordPro, from the extension
+fretcharts-song circle.cho --format text          # ChordPro back to chords over lyrics
 fretcharts-song circle.txt --output circle.yaml   # a type: song FretCharts file
 ```
 
@@ -666,6 +670,8 @@ its fields.
 How the text is read:
 
 - `# Title` sets the title. The first one wins, and `--title` overrides it.
+  `# Artist: ...`, `# Key: G`, `# Capo: 2`, and `# Time: 3/4` (or `# Meter:`) lines set
+  the rest of the details. A capo or time that doesn't parse is ignored.
 - `[Label]` on a line of its own starts a section. Labels starting with
   "Chorus" or "Refrain" make a chorus and "Bridge" makes a bridge. Anything
   else ("Verse 2", "Intro") makes a verse. A chorus header with nothing under
@@ -680,20 +686,89 @@ How the text is read:
   separate even without headers. Text before the first header is a verse.
 - Tabs count as 8-column stops when lining chords up.
 
+### ChordPro input
+
+A song with a `{directive}` line, or with chords inline in its lyrics
+(`[G]Will the [G7]circle`), is read as ChordPro instead. A `[Label]` alone
+on its line still counts as a chords-over-lyrics header, so it doesn't
+trigger this.
+
+- `{title}`/`{t}`, `{artist}`, `{key}`, `{capo}`, and `{time}` set the
+  song's details, and the flags override them. `{subtitle}`/`{st}` is the artist
+  when there's no `{artist}`. A capo or time that doesn't parse is ignored.
+- `{start_of_verse}`, `{start_of_chorus}`, and `{start_of_bridge}` (or
+  `{sov}`, `{soc}`, `{sob}`) start a section, with an optional label
+  (`{start_of_verse: Verse 2}` or `{start_of_verse label="Verse 2"}`), and
+  the matching `{end_of_...}` ends it. Other blocks, such as
+  `{start_of_tab}`, `{start_of_grid}`, and `{start_of_ly}`, are kept as
+  written and written back out the same way.
+- `{chorus}` repeats the chorus.
+- `{comment}` (or `{c}`, `{ci}`, `{cb}`) is a note. Outside a section block,
+  one that names a section, such as `{c: Verse 2}` or `{c: Chorus}`, starts
+  that section the way `[Verse 2]` does instead, and a blank line ends it.
+- `{define: G base-fret 1 frets 3 2 0 0 0 3 fingers 2 1 0 0 0 3}` defines a
+  chord diagram.
+- `[*text]` is an annotation: text shown where chords go, such as `[*|]`
+  for a measure bar. It isn't a chord, so it isn't listed, transposed, or
+  sent to the Triads tab.
+- Lines starting with `#` are comments. Other directives are ignored.
+
+### LaTeX input
+
+A song with `\beginsong`, `\beginverse`, `\beginchorus`, or a `\[G]` chord
+is read as LaTeX for the `songs` package. This check comes before the
+ChordPro one, since `\[G]` also looks like a ChordPro chord.
+
+- Only the first `\beginsong ... \endsong` is read. Its title (up to any
+  `\\` alternate title) and `by=` option set the title and artist, and
+  `\capo{2}` and `\meter{3}{4}` (or `\capo 2`, `\meter 3 4`) set the capo
+  and meter. The flags override them.
+- `\beginverse` (or `\beginverse*`) and `\beginchorus` start a verse or a
+  chorus. The package has no labels or bridges, so none come through. Other
+  text outside a verse or chorus is skipped.
+- `\[G]` chords go over the lyrics after them, and `\[B&]` is B♭. `^` replays
+  the chord at the same place in the first verse, or the first chorus. `|`
+  is a measure bar, which ChordPro writes as a `[*|]` annotation.
+- `\transpose{n}` moves every chord after it by `n` half steps, so the
+  chords come out as the package prints them.
+- `\musicnote{...}` and `\textnote{...}` are notes (ChordPro `{comment}`).
+  A note that only gives the key, capo, and time, such as "Key of G,
+  \( \frac{3}{4} \) time", sets those instead (`{key}`, `{capo}`, `{time}`),
+  and "repeat chorus" repeats the chorus (`{chorus}`).
+- `\gtab{C/G}{332010:342010}` defines a chord diagram (ChordPro `{define}`),
+  and a `\begin{lilypond} ... \end{lilypond}` block is kept as written
+  (ChordPro `{start_of_ly}`).
+- Escapes are undone (`\&` → `&`), math is read as text (`\frac{3}{4}` →
+  "3/4"), `%` comments and `\brk` are dropped, `\rep{2}` becomes "(x2)",
+  and other commands are dropped but their text kept (`\emph{loud}` →
+  "loud"). A command's argument can run over several lines.
+
 The `songs` package has no bridge environment, so LaTeX writes bridges as
 verses and leaves section labels out. Lyrics, the title, and the artist are
 escaped (`&` → `\&`). Chord names are not: the package typesets `#` inside
-`\[...]` as a sharp. ChordPro keeps each header's label, as in
-`{start_of_verse: Verse 2}`.
+`\[...]` as a sharp. Notes and the key become `\musicnote`s, diagrams
+`\gtab`s, and a LilyPond block a `lilypond` environment; another kept-as-is
+block, such as a tab, becomes an unnumbered verse. ChordPro keeps each
+header's label, as in `{start_of_verse: Verse 2}`.
+
+Text output is the input format written back out: a `# Title` line, then
+`# Artist:`, `# Key:`, `# Capo:`, and `# Time:` lines, then each section under a
+`[Label]` header with its chords over its lyrics in a fixed-width layout. A
+section with no label is named for its kind (`[Chorus]`, `[Bridge]`, or
+`[Verse]`, with unlabeled verses numbered when there's more than one). A
+repeated chorus is a `[Chorus]` header with nothing under it. Chords keep
+their columns, except that a chord that would run into the one before it,
+as a transposed `Bb` can, moves right to leave a space. Notes are written
+"(in parentheses)", and chord diagrams are left out.
 
 | Option | Description |
 |---|---|
-| `--format <format>` | `latex`, `chordpro`, or `chords`: the song's distinct chords on one line, in order of first appearance. Default: from `--output`'s extension (`.tex`, `.cho`, `.chordpro`), else a song file's own `format`, else `latex`. |
+| `--format <format>` | `latex`, `chordpro`, `text` (chords over lyrics), or `chords`: the song's distinct chords on one line, in order of first appearance. Default: from `--output`'s extension (`.tex`, `.cho`, `.chordpro`, `.txt`), else a song file's own `format`, else `latex`. |
 | `--title <title>` | Song title. Overrides a `# Title` line. |
 | `--artist <artist>` | Artist or composer. |
 | `--capo <fret>` | Capo fret, 0-24. `0` writes no capo. |
 | `--meter <meter>` | Time signature, e.g. `3/4`. LaTeX `\meter`, ChordPro `{time}`. |
-| `--transpose <n>` | Move every chord, including slash basses, by `n` half steps. |
+| `--transpose <n>` | Move every chord, including slash basses, and the key by `n` half steps. Chord diagrams are dropped, since their fingerings don't move with the names. |
 | `--accidentals <sharp\|flat>` | Spelling for transposed chords. By default it's guessed from the song's new key, based on its first chord: flats for F, Bb, Eb, Ab, and Db major and their relative minors, sharps otherwise. |
 | `--output <path>` | Write to a file instead of stdout. A `.yaml`, `.yml`, or `.json` path writes a `type: song` FretCharts file instead. |
 
@@ -952,7 +1027,7 @@ composited image.
 
 ### `type: song`
 
-A song sheet: the chords-over-lyrics `text` that
+A song sheet: the chords-over-lyrics, ChordPro, or LaTeX `text` that
 [`fretcharts-song`](#song-sheets-fretcharts-song) reads, plus its options as
 fields. `text` is a block scalar. When its first line starts with spaces,
 as a chord line often does, YAML needs an indentation indicator (`text: |2`)
@@ -979,7 +1054,7 @@ text: |
 | `meter` | Time signature, e.g. `3/4`. |
 | `transpose` | Half steps to move every chord when converting. The text stays as written. |
 | `accidentals` | `sharp` or `flat` for transposed chords. |
-| `format` | `latex` (default), `chordpro`, or `chords`. An output path ending in `.tex` or `.cho` overrides it. |
+| `format` | `latex` (default), `chordpro`, `text`, or `chords`. An output path ending in `.tex`, `.cho`, or `.txt` overrides it. |
 | `output` | Default output path. |
 
 Running one writes text: `fretcharts --file song.yaml` prints LaTeX, and
@@ -1149,10 +1224,12 @@ range, and styling into that tab and renders it there. From that tab you can
 edit the notes, add brackets, and use FretCharts File or Copy link.
 
 The Song tab is the web version of [`fretcharts-song`](#song-sheets-fretcharts-song).
-It has the same title, artist, capo, meter, transpose, and accidentals
-options, and converts to LaTeX or ChordPro as you type, with no render
-button. **Copy** puts the output on the clipboard, and **Download** saves it
-as `.tex` or `.cho`, named after the title. **FretCharts File** and **Copy
+It takes chords over lyrics, [ChordPro](#chordpro-input), or
+[LaTeX](#latex-input), has the same
+title, artist, capo, meter, transpose, and accidentals options, and converts
+to LaTeX, ChordPro, or chords-over-lyrics **Text** as you type, with no
+render button. **Copy** puts the output on the clipboard, and **Download**
+saves it as `.tex`, `.cho`, or `.txt`, named after the title. **FretCharts File** and **Copy
 link** save the tab as a [`type: song`](#type-song) file, and opening one
 fills the tab back in. The song's chords are listed
 above the output. **Find triads** sends them to the Triads tab. Slash chords
@@ -1160,7 +1237,7 @@ are reduced to their upper chord (`Am/G` → `Am`). Chords a triad can't play,
 like `D9`, `D7sus4`, and `N.C.`, are left out and listed in a note there.
 The output shows either a formatted **Sheet** (chords over the lyrics in a
 regular font, section labels, and a "Chorus" marker for a repeated chorus)
-or the **LaTeX**/**ChordPro** source. **Print / Save as PDF** prints the
+or the **LaTeX**/**ChordPro**/**Text** source. **Print / Save as PDF** prints the
 sheet whichever is showing, so the browser's print dialog can save it as a
 PDF without installing TeX.
 It isn't one of the `src/api` render routes, since there's no SVG:
@@ -1267,7 +1344,7 @@ seconds.
 | `src/document.ts` | Parses and builds `--file`'s single-file FretCharts format (YAML/JSON) -- a thin translation/dispatch layer over `chart.ts`/`bulk.ts`, no rendering logic duplicated. |
 | `src/outputWriter.ts` | Shared stdout/`.svg`/`.png` output handling, plus writing a FretCharts file instead when `--output` ends in `.yaml`/`.yml`/`.json` (see [Writing a FretCharts file](#writing-a-fretcharts-file)). |
 | `src/cli.ts` | Command-line entry point. |
-| `src/songsheet.ts` | Song sheets: parses chords-over-lyrics text, transposes chord symbols, and writes LaTeX (`songs` package) or ChordPro. I/O-free. |
+| `src/songsheet.ts` | Song sheets: parses chords-over-lyrics text, ChordPro, or `songs` LaTeX, transposes chord symbols, and writes LaTeX (`songs` package) or ChordPro. I/O-free. |
 | `src/songCli.ts` | `fretcharts-song` entry point. |
 | `src/scaleFinder.ts` | Scale finder: parses a scale name or note list, spells it, finds its notes within a string/fret box, and writes the result as a `type: scale` or `type: neck` FretCharts file. I/O-free. |
 | `src/scaleCli.ts` | `fretcharts-scale` entry point. |

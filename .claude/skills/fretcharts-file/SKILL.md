@@ -72,7 +72,7 @@ than being silently dropped.
 | `scale` | a compact vertical box, any number of notes per string; must fit in 5 frets | `notes` |
 | `neck` | a horizontal fretboard over a fret range, nut on the left | `notes` |
 | `chords` | a grid of chord boxes from inline CSV | `csv` (or `csvFile`) |
-| `song` | not an image: chords over lyrics, converted to LaTeX or ChordPro | `text` |
+| `song` | not an image: chords over lyrics (or ChordPro or `songs` LaTeX), converted to LaTeX or ChordPro | `text` |
 
 Fields every chart type takes (not `song`, which has its own; see below): `label` (title; `collectionLabel` for `chords`),
 `tuning` (low string first, e.g. `DADGBE`; its length sets the string
@@ -210,7 +210,7 @@ text: |
 - If the text's first line starts with spaces, write `text: |2`, or YAML
   will treat those spaces as indentation.
 - Other fields: `title`, `artist`, `capo`, `meter` (`"3/4"`), `transpose`,
-  `accidentals` (`sharp`/`flat`), `format` (`latex`, `chordpro`), `output`.
+  `accidentals` (`sharp`/`flat`), `format` (`latex`, `chordpro`, `text`), `output`.
 - To validate, convert it instead of rendering a PNG:
   `node dist/cli.js --file <file>.yaml` prints LaTeX. Check that each
   `\[G]` lands on the intended syllable.

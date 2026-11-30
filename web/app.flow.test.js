@@ -1739,6 +1739,15 @@ describe('web UI: song tab', () => {
     expect(window.document.getElementById('song-source-label').textContent).toBe('ChordPro');
   });
 
+  it('shows the key, notes, and verbatim blocks on the sheet', () => {
+    const window = loadApp();
+    typeSong(window, '{title: T}\n{key: G}\n{c: Pick up in C}\n{sov}\n[G]x\n{eov}\n{sot}\ne|--0--|\n{eot}\n');
+    const sheet = window.document.getElementById('song-sheet');
+    expect(sheet.querySelector('.song-sheet-meta').textContent).toBe('Key of G');
+    expect(sheet.querySelector('.song-sheet-note').textContent).toBe('Pick up in C');
+    expect(sheet.querySelector('.song-sheet-verbatim').textContent).toBe('e|--0--|');
+  });
+
   it('prints the sheet from its own button', () => {
     const window = loadApp();
     let printed = 0;
@@ -1773,6 +1782,19 @@ describe('web UI: song tab', () => {
     chordpro.dispatchEvent(new window.Event('change', { bubbles: true }));
     expect(window.document.getElementById('song-output').textContent).toContain('[A]Hello [Bm/A]world [E9]there');
     expect(window.document.getElementById('song-save').textContent).toBe('Download .cho');
+  });
+
+  it('switches to chords-over-lyrics text', () => {
+    const window = loadApp();
+    typeSong(window, SONG);
+    const text = window.document.querySelector('#form-song input[name="songFormat"][value="text"]');
+    text.checked = true;
+    text.dispatchEvent(new window.Event('change', { bubbles: true }));
+    const output = window.document.getElementById('song-output').textContent;
+    expect(output).toMatch(/^# Circle Song\n/);
+    expect(output).toMatch(/\n\[Verse\]\nG +Am\/G +D9\nHello +world +there\n/);
+    expect(window.document.getElementById('song-save').textContent).toBe('Download .txt');
+    expect(window.document.getElementById('song-source-label').textContent).toBe('Text');
   });
 
   it('shows bad metadata as an error and disables the buttons', () => {

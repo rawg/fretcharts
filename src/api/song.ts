@@ -1,6 +1,6 @@
 /**
  * /song -- converts a chords-over-lyrics song sheet (see src/songsheet.ts)
- * to LaTeX or ChordPro for the web UI's Song tab. It also returns the song laid out
+ * to LaTeX, ChordPro, or chords-over-lyrics text for the web UI's Song tab. It also returns the song laid out
  * as a sheet (see songSheet) for the tab's printable preview. Unlike the other
  * handlers there's no SVG, so it has its own result type and isn't routed
  * through ./index's `handleRequest` (whose RenderOutput always carries
@@ -22,6 +22,7 @@ import {
   songSheet,
   songToChordPro,
   songToLatex,
+  songToText,
   transposeSong,
   triadChords,
   withMeta,
@@ -42,9 +43,9 @@ export interface SongRequestBody {
 }
 
 export interface SongOutput {
-  /** The LaTeX or ChordPro text. */
+  /** The LaTeX, ChordPro, or chords-over-lyrics text. */
   output: string;
-  format: "latex" | "chordpro";
+  format: "latex" | "chordpro" | "text";
   /** The title used: the request's, else the text's "# Title" line. */
   title?: string;
   /** Distinct chords after transposing, in order of first appearance. */
@@ -75,7 +76,9 @@ export function handleSong(body: unknown): SongResult {
       return { ok: false, error: `the song is too long (${req.text.length} characters; the maximum is ${MAX_TEXT_LENGTH})` };
     }
     const format = req.format ?? "latex";
-    if (format !== "latex" && format !== "chordpro") return { ok: false, error: 'format must be "latex" or "chordpro"' };
+    if (format !== "latex" && format !== "chordpro" && format !== "text") {
+      return { ok: false, error: 'format must be "latex", "chordpro", or "text"' };
+    }
     if (req.transpose !== undefined && !(typeof req.transpose === "number" && Number.isInteger(req.transpose))) {
       return { ok: false, error: "transpose must be a whole number of half steps" };
     }
@@ -100,7 +103,7 @@ export function handleSong(body: unknown): SongResult {
     return {
       ok: true,
       data: {
-        output: format === "latex" ? songToLatex(song) : songToChordPro(song),
+        output: format === "latex" ? songToLatex(song) : format === "chordpro" ? songToChordPro(song) : songToText(song),
         format,
         ...(song.title !== undefined ? { title: song.title } : {}),
         chords,

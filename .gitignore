@@ -13,3 +13,4 @@ out/
 
 # Browser bundle of the renderer, built by `npm run build:web`.
 web/engine.js
+.npmrc
