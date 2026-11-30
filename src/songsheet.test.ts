@@ -6,7 +6,9 @@ import {
   isChordSymbol,
   lineSegments,
   looksLikeChordPro,
+  looksLikeSongsLatex,
   parseChordPro,
+  parseSongsLatex,
   parseCapo,
   parseMeter,
   parseSongText,
@@ -240,6 +242,91 @@ describe("parseChordPro", () => {
 
   it("transposes like chords-over-lyrics input", () => {
     expect(convertSong("[G]Hello [C]there", { format: "chordpro", transpose: 2 })).toBe("{start_of_verse}\n[A]Hello [D]there\n{end_of_verse}\n");
+  });
+});
+
+describe("looksLikeSongsLatex", () => {
+  it.each(["\\beginsong{T}\n\\endsong", "\\beginverse\nwords\n\\endverse", "\\beginchorus", "\\[G]words"])("detects %j", (text) => {
+    expect(looksLikeSongsLatex(text)).toBe(true);
+  });
+
+  it.each(["[G]words", "# T\nG\nwords", "a \\ backslash", "\\beginsongs"])("leaves %j alone", (text) => {
+    expect(looksLikeSongsLatex(text)).toBe(false);
+  });
+
+  it("wins over ChordPro detection in parseSongText", () => {
+    expect(parseSongText("\\beginverse\n\\[G]Hello\n\\endverse").sections[0].lines[0]).toEqual({
+      lyrics: "Hello",
+      chords: [{ chord: "G", column: 0 }],
+    });
+  });
+});
+
+describe("parseSongsLatex", () => {
+  it("reads the title, artist, capo, and meter", () => {
+    const song = parseSongsLatex("\\beginsong{Rock \\& Roll \\\\ Alt}[by={Ada \\& Charles}, sr={Ps 1}]\n\\meter{3}{4}\n\\capo{2}\n\\beginverse\nwords\n\\endverse\n\\endsong");
+    expect(song).toMatchObject({ title: "Rock & Roll", artist: "Ada & Charles", capo: 2, meter: { beats: 3, unit: 4 } });
+  });
+
+  it("reads an unbraced by= option", () => {
+    expect(parseSongsLatex("\\beginsong{T}[by=Trad., sr=x]\n\\endsong").artist).toBe("Trad.");
+  });
+
+  it("places chords, undoing escapes and collapsing spaces", () => {
+    const song = parseSongsLatex("\\beginverse\n  \\[G]Fifty   \\[B&]cents, 100\\%   \\[F#m]off % a comment\n\\endverse");
+    expect(song.sections[0].lines[0]).toEqual({
+      lyrics: "Fifty cents, 100% off",
+      chords: [{ chord: "G", column: 0 }, { chord: "Bb", column: 6 }, { chord: "F#m", column: 18 }],
+    });
+  });
+
+  it("keeps chord-only lines and drops other commands but not their text", () => {
+    const song = parseSongsLatex("\\beginverse*\n\\[G] \\[C]\n\\emph{loud} words\\brk\\rep{2}\n\\textnote{Slowly}\n\\endverse");
+    expect(song.sections[0].lines).toEqual([
+      { lyrics: "", chords: [{ chord: "G", column: 0 }, { chord: "C", column: 1 }] },
+      { lyrics: "loud words (x2)", chords: [] },
+    ]);
+  });
+
+  it("makes verses and choruses, and skips text outside them", () => {
+    const song = parseSongsLatex("\\beginsong{T}\nstray\n\\beginverse\none\n\\endverse\n\\beginchorus\ntwo\n\\endchorus\n\\endsong\n\\beginsong{Second}\n\\endsong");
+    expect(song.title).toBe("T");
+    expect(song.sections.map((s) => [s.kind, s.lines.map((l) => l.lyrics)])).toEqual([
+      ["verse", ["one"]],
+      ["chorus", ["two"]],
+    ]);
+  });
+
+  it("replays the first verse's chords at each ^", () => {
+    const song = parseSongsLatex("\\beginverse\n\\[G]one \\[C]two\n\\[D]three\n\\endverse\n\\beginverse\n^uno ^dos\n^tres\n\\endverse");
+    expect(song.sections[1].lines.map((l) => l.chords)).toEqual([
+      [{ chord: "G", column: 0 }, { chord: "C", column: 4 }],
+      [{ chord: "D", column: 0 }],
+    ]);
+  });
+
+  it("round-trips through songToLatex", () => {
+    const text = [
+      "\\beginsong{Will the Circle}[by={Ada R. Habershon}]",
+      "\\meter{3}{4}",
+      "\\capo{2}",
+      "\\beginverse",
+      "There are \\[G]loved ones in the \\[G7]glory,",
+      "\\[C] \\[G]",
+      "\\endverse",
+      "\\beginchorus",
+      "\\[G]Will the circle be un\\[C]broken",
+      "\\endchorus",
+      "\\endsong",
+      "",
+    ].join("\n");
+    expect(songToLatex(parseSongText(text))).toBe(text);
+  });
+
+  it("converts to ChordPro", () => {
+    expect(convertSong("\\beginsong{T}\n\\beginchorus\n\\[G]Hey\n\\endchorus\n\\endsong", { format: "chordpro", transpose: 2 })).toBe(
+      "{title: T}\n\n{start_of_chorus}\n[A]Hey\n{end_of_chorus}\n",
+    );
   });
 });
 

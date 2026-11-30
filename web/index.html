@@ -964,7 +964,7 @@
   <section id="panel-song" class="mode-panel" role="tabpanel" aria-labelledby="tab-song">
     <div class="panel-layout">
     <div class="panel-input">
-    <p class="panel-intro song-intro">Paste a song with its chords written over the lyrics, or a <a href="https://www.chordpro.org/">ChordPro</a> song. It becomes LaTeX for the <a href="https://songs.sourceforge.net/">songs</a> package, or <a href="https://www.chordpro.org/">ChordPro</a>, as you type, with a preview you can print or save as a PDF.</p>
+    <p class="panel-intro song-intro">Paste a song with its chords written over the lyrics, or a <a href="https://www.chordpro.org/">ChordPro</a> or <a href="https://songs.sourceforge.net/">songs</a> LaTeX song. It becomes LaTeX for the <a href="https://songs.sourceforge.net/">songs</a> package, or <a href="https://www.chordpro.org/">ChordPro</a>, as you type, with a preview you can print or save as a PDF.</p>
     <form id="form-song">
       <fieldset>
         <legend>Song</legend>
@@ -1009,6 +1009,7 @@
             <summary>How it's read</summary>
             <p class="hint"><code># Title</code> sets the title. <code>[Verse 1]</code>, <code>[Chorus]</code>, or <code>[Bridge]</code> on a line of its own starts a section, and an empty <code>[Chorus]</code> repeats the chorus. A line of nothing but chords goes over the line below it; chords with no lyrics under them stay a line of chords. A blank line ends a section.</p>
             <p class="hint">ChordPro is recognized on its own, from <code>{directive}</code> lines or chords inline like <code>[G]Will the [G7]circle</code>. <code>{title}</code>, <code>{artist}</code>, <code>{capo}</code>, and <code>{time}</code> fill in the song's details; <code>{start_of_verse}</code>, <code>{start_of_chorus}</code>, and <code>{start_of_bridge}</code> start sections; and <code>{chorus}</code> repeats the chorus. The fields above override what the song says.</p>
+            <p class="hint">LaTeX for the songs package is recognized the same way, from <code>\beginsong</code>, <code>\beginverse</code>, <code>\beginchorus</code>, or <code>\[G]</code> chords. The title and <code>by=</code> artist come from <code>\beginsong</code>, along with <code>\capo</code> and <code>\meter</code>, and <code>^</code> replays the first verse's chords.</p>
           </details>
         </div>
       </fieldset>

@@ -1,7 +1,7 @@
 /**
- * Song sheets: plain-text "chords over lyrics" (or ChordPro, see
- * {@link parseChordPro}) -> a structured {@link Song} -> LaTeX (for the
- * `songs` package) or ChordPro.
+ * Song sheets: plain-text "chords over lyrics" (or ChordPro or `songs`
+ * LaTeX, see {@link parseChordPro} and {@link parseSongsLatex}) -> a
+ * structured {@link Song} -> LaTeX (for the `songs` package) or ChordPro.
  *
  * The input is the format most chord sites and notebooks use:
  *
@@ -161,7 +161,205 @@ function sectionKind(label: string): SectionKind {
  * says so (see {@link parseChordPro}), chords-over-lyrics text otherwise.
  */
 export function parseSongText(text: string): Song {
+  // LaTeX first: its \[G] chords would also pass for ChordPro's [G].
+  if (looksLikeSongsLatex(text)) return parseSongsLatex(text);
   return looksLikeChordPro(text) ? parseChordPro(text) : parseChordsOverLyrics(text);
+}
+
+// ---------------------------------------------------------------------------
+// LaTeX input (the `songs` package)
+// ---------------------------------------------------------------------------
+
+/**
+ * True if the text reads as LaTeX for the `songs` package: it has a
+ * `\beginsong`, `\beginverse`, or `\beginchorus`, or a `\[G]` chord.
+ */
+export function looksLikeSongsLatex(text: string): boolean {
+  return /\\begin(?:song|verse|chorus)(?![A-Za-z])|\\\[[^\]]*\]/.test(text);
+}
+
+const LATEX_WORDS: Record<string, string> = {
+  textbackslash: "\\",
+  textasciitilde: "~",
+  textasciicircum: "^",
+  ldots: "...",
+  dots: "...",
+};
+
+/** The `{...}` group starting at `text[start]` (which must be "{"): its contents and the index just past it, or null if unbalanced. */
+function bracedGroup(text: string, start: number): { content: string; end: number } | null {
+  let depth = 0;
+  for (let i = start; i < text.length; i++) {
+    if (text[i] === "\\") i++;
+    else if (text[i] === "{") depth++;
+    else if (text[i] === "}" && --depth === 0) return { content: text.slice(start + 1, i), end: i + 1 };
+  }
+  return null;
+}
+
+/**
+ * A line of `songs` LaTeX as a {@link SongLine}: `\[G]` chords placed at
+ * their columns, `^` taking the next chord from `replay` (the package's
+ * "same chord as in the first verse"), escapes undone, `%` comments
+ * dropped, `\rep{2}` written "(x2)", and any other command dropped but its
+ * braced argument's text kept (`\emph{word}` -> "word").
+ */
+function latexLine(line: string, replay: () => string | undefined): SongLine {
+  const chords: ChordPlacement[] = [];
+  let lyrics = "";
+  let i = 0;
+  while (i < line.length) {
+    const ch = line[i];
+    if (ch === "%") break;
+    if (ch === "{" || ch === "}") {
+      i++;
+    } else if (ch === "~") {
+      lyrics += " ";
+      i++;
+    } else if (ch === "^") {
+      const chord = replay();
+      if (chord !== undefined) chords.push({ chord, column: lyrics.length });
+      i++;
+    } else if (/\s/.test(ch)) {
+      // LaTeX reads a run of spaces as one, and none at the start of a line.
+      if ((lyrics !== "" || chords.length > 0) && !lyrics.endsWith(" ")) lyrics += " ";
+      i++;
+    } else if (ch !== "\\") {
+      lyrics += ch;
+      i++;
+    } else if (line[i + 1] === "[") {
+      const close = line.indexOf("]", i + 2);
+      const end = close === -1 ? line.length : close;
+      // The package writes a flat as "&" inside a chord.
+      const chord = line.slice(i + 2, end).trim().replace(/&/g, "b");
+      if (chord !== "") chords.push({ chord, column: lyrics.length });
+      i = end + 1;
+    } else if (line[i + 1] === "\\") {
+      i += 2; // A forced line break: the line ends here anyway.
+    } else if (/[^A-Za-z]/.test(line[i + 1] ?? "")) {
+      lyrics += line[i + 1] ?? "";
+      i += 2;
+    } else {
+      const name = /^[A-Za-z]+/.exec(line.slice(i + 1))?.[0] ?? "";
+      i += 1 + name.length;
+      if (line[i] === "*") i++;
+      if (name === "rep") {
+        const group = line[i] === "{" ? bracedGroup(line, i) : null;
+        if (group !== null) {
+          lyrics += `${lyrics === "" || lyrics.endsWith(" ") ? "" : " "}(x${group.content.trim()})`;
+          i = group.end;
+        }
+      } else if (name in LATEX_WORDS) {
+        lyrics += LATEX_WORDS[name];
+        if (line.startsWith("{}", i)) i += 2;
+      } else if (name === "lrep" || name === "rrep") {
+        lyrics += name === "lrep" ? "|: " : " :|";
+      }
+      // Any other command: its arguments' text is read as ordinary text.
+    }
+  }
+  lyrics = lyrics.trimEnd();
+  return { lyrics: lyrics.trim() === "" ? "" : lyrics, chords };
+}
+
+/** Text from LaTeX with no chords in it (a title or an artist), escapes undone and whitespace collapsed. */
+function latexText(text: string): string {
+  return latexLine(text, () => undefined).lyrics.trim();
+}
+
+/**
+ * Parses LaTeX for the `songs` package (https://songs.sourceforge.net/)
+ * into a {@link Song} -- the format {@link songToLatex} writes. Only the
+ * first `\beginsong ... \endsong` is read.
+ *
+ * - `\beginsong{Title}[by={Artist}]` sets the title and artist (the part
+ *   of a title before `\\` is the title), and `\capo{2}` and `\meter{3}{4}`
+ *   set the capo and meter.
+ * - `\beginverse`/`\beginverse*` and `\beginchorus` start a verse or a
+ *   chorus, and `\endverse`/`\endchorus` end it. The package has no
+ *   section labels or bridges.
+ * - `\[G]` chords sit over the lyrics after them (`\[B&]` is Bb), and `^`
+ *   replays the chord at the same place in the first verse (or chorus).
+ * - Lines outside a verse or chorus, `\textnote`/`\musicnote` lines, and
+ *   `%` comments are skipped.
+ */
+export function parseSongsLatex(text: string): Song {
+  const song: Song = { sections: [] };
+  let current: SongSection | null = null;
+  // The chords `^` replays: those of the first verse and the first chorus, in order.
+  const firstChords: Partial<Record<SectionKind, string[]>> = {};
+  let replayIndex = 0;
+  const replay = (): string | undefined => {
+    const chords = current !== null ? firstChords[current.kind] : undefined;
+    return chords?.[replayIndex++];
+  };
+
+  const begin = text.search(/\\beginsong(?![A-Za-z])/);
+  let body = begin === -1 ? text : text.slice(begin);
+  const end = body.search(/\\endsong(?![A-Za-z])/);
+  if (end !== -1) body = body.slice(0, end);
+
+  if (begin !== -1) {
+    const open = body.indexOf("{");
+    const titleGroup = open !== -1 && /^\\beginsong\s*$/.test(body.slice(0, open)) ? bracedGroup(body, open) : null;
+    if (titleGroup !== null) {
+      const title = latexText(titleGroup.content.split("\\\\")[0]);
+      if (title !== "") song.title = title;
+      const options = /^\s*\[/.test(body.slice(titleGroup.end)) ? body.slice(titleGroup.end) : "";
+      const by = /\bby\s*=\s*/.exec(options);
+      if (by !== null) {
+        const at = by.index + by[0].length;
+        const artist = latexText(options[at] === "{" ? (bracedGroup(options, at)?.content ?? "") : /^[^,\]]*/.exec(options.slice(at))![0]);
+        if (artist !== "") song.artist = artist;
+      }
+      // Drop the \beginsong{...}[...] header so its lines aren't read as lyrics.
+      const optionsEnd = options !== "" ? options.indexOf("]") : -1;
+      body = body.slice(titleGroup.end + (optionsEnd !== -1 ? optionsEnd + 1 : 0));
+    } else {
+      body = body.replace(/^\\beginsong/, "");
+    }
+  }
+
+  for (const raw of body.split(/\r?\n/)) {
+    let line = expandTabs(raw).trimEnd();
+
+    const capo = /\\capo\s*\{\s*(\d+)\s*\}/.exec(line);
+    if (capo !== null) {
+      try {
+        song.capo = parseCapo(capo[1]);
+      } catch {
+        // Leave it unset.
+      }
+    }
+    const meter = /\\meter\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}/.exec(line);
+    if (meter !== null && Number(meter[1]) > 0 && Number(meter[2]) > 0) {
+      song.meter = { beats: Number(meter[1]), unit: Number(meter[2]) };
+    }
+
+    const start = /^\s*\\begin(verse|chorus)(?![A-Za-z])\*?/.exec(line);
+    if (start !== null) {
+      current = { kind: start[1] as SectionKind, lines: [] };
+      song.sections.push(current);
+      replayIndex = 0;
+      line = line.slice(start[0].length);
+    }
+    const stop = /\\end(?:verse|chorus)(?![A-Za-z])/.exec(line);
+    if (stop !== null) line = line.slice(0, stop.index);
+
+    if (current !== null && !/^\s*\\(?:textnote|musicnote|capo|meter|transpose)(?![A-Za-z])/.test(line)) {
+      const parsed = latexLine(line, replay);
+      if (parsed.lyrics !== "" || parsed.chords.length > 0) {
+        current.lines.push(parsed);
+        if (current === song.sections.find((s) => s.kind === current!.kind)) {
+          (firstChords[current.kind] ??= []).push(...parsed.chords.map((c) => c.chord));
+        }
+      }
+    }
+    if (stop !== null) current = null;
+  }
+
+  song.sections = song.sections.filter((s) => s.lines.length > 0);
+  return song;
 }
 
 /** A `{directive}` or `{directive: value}` on a line of its own. */

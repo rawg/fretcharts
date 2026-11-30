@@ -618,9 +618,10 @@ Each note is labeled with its interval from the root, and roots get the
 
 `fretcharts-song` converts a plain-text song, chords written over lyrics,
 into LaTeX for the [`songs`](https://songs.sourceforge.net/) package or into
-[ChordPro](https://www.chordpro.org/). It reads ChordPro too (see
-[ChordPro input](#chordpro-input)), so it can turn a `.cho` file into LaTeX
-or transpose one. It can also list the chords a song uses.
+[ChordPro](https://www.chordpro.org/). It reads both of those too (see
+[ChordPro input](#chordpro-input) and [LaTeX input](#latex-input)), so it
+can convert between them or transpose either. It can also list the chords a
+song uses.
 
 ```text
 # Will the Circle Be Unbroken?
@@ -700,6 +701,26 @@ trigger this.
 - Outside a section block, `{comment: Verse 2}` (or `{c}`) starts a section
   the way `[Verse 2]` does, and a blank line ends one.
 - Lines starting with `#` are comments. Other directives are ignored.
+
+### LaTeX input
+
+A song with `\beginsong`, `\beginverse`, `\beginchorus`, or a `\[G]` chord
+is read as LaTeX for the `songs` package. This check comes before the
+ChordPro one, since `\[G]` also looks like a ChordPro chord.
+
+- Only the first `\beginsong ... \endsong` is read. Its title (up to any
+  `\\` alternate title) and `by=` option set the title and artist, and
+  `\capo{2}` and `\meter{3}{4}` set the capo and meter. The flags override
+  them.
+- `\beginverse` (or `\beginverse*`) and `\beginchorus` start a verse or a
+  chorus. The package has no labels or bridges, so none come through. Text
+  outside a verse or chorus is skipped, as are `\textnote` and `\musicnote`
+  lines.
+- `\[G]` chords go over the lyrics after them, and `\[B&]` is B♭. `^` replays
+  the chord at the same place in the first verse, or the first chorus.
+- Escapes are undone (`\&` → `&`), `%` comments and `\brk` are dropped,
+  `\rep{2}` becomes "(x2)", and other commands are dropped but their text
+  kept (`\emph{loud}` → "loud").
 
 The `songs` package has no bridge environment, so LaTeX writes bridges as
 verses and leaves section labels out. Lyrics, the title, and the artist are
@@ -973,7 +994,7 @@ composited image.
 
 ### `type: song`
 
-A song sheet: the chords-over-lyrics or ChordPro `text` that
+A song sheet: the chords-over-lyrics, ChordPro, or LaTeX `text` that
 [`fretcharts-song`](#song-sheets-fretcharts-song) reads, plus its options as
 fields. `text` is a block scalar. When its first line starts with spaces,
 as a chord line often does, YAML needs an indentation indicator (`text: |2`)
@@ -1170,7 +1191,8 @@ range, and styling into that tab and renders it there. From that tab you can
 edit the notes, add brackets, and use FretCharts File or Copy link.
 
 The Song tab is the web version of [`fretcharts-song`](#song-sheets-fretcharts-song).
-It takes chords over lyrics or [ChordPro](#chordpro-input), has the same
+It takes chords over lyrics, [ChordPro](#chordpro-input), or
+[LaTeX](#latex-input), has the same
 title, artist, capo, meter, transpose, and accidentals options, and converts to LaTeX or ChordPro as you type, with no render
 button. **Copy** puts the output on the clipboard, and **Download** saves it
 as `.tex` or `.cho`, named after the title. **FretCharts File** and **Copy
@@ -1288,7 +1310,7 @@ seconds.
 | `src/document.ts` | Parses and builds `--file`'s single-file FretCharts format (YAML/JSON) -- a thin translation/dispatch layer over `chart.ts`/`bulk.ts`, no rendering logic duplicated. |
 | `src/outputWriter.ts` | Shared stdout/`.svg`/`.png` output handling, plus writing a FretCharts file instead when `--output` ends in `.yaml`/`.yml`/`.json` (see [Writing a FretCharts file](#writing-a-fretcharts-file)). |
 | `src/cli.ts` | Command-line entry point. |
-| `src/songsheet.ts` | Song sheets: parses chords-over-lyrics text or ChordPro, transposes chord symbols, and writes LaTeX (`songs` package) or ChordPro. I/O-free. |
+| `src/songsheet.ts` | Song sheets: parses chords-over-lyrics text, ChordPro, or `songs` LaTeX, transposes chord symbols, and writes LaTeX (`songs` package) or ChordPro. I/O-free. |
 | `src/songCli.ts` | `fretcharts-song` entry point. |
 | `src/scaleFinder.ts` | Scale finder: parses a scale name or note list, spells it, finds its notes within a string/fret box, and writes the result as a `type: scale` or `type: neck` FretCharts file. I/O-free. |
 | `src/scaleCli.ts` | `fretcharts-scale` entry point. |

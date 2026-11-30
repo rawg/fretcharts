@@ -72,7 +72,7 @@ than being silently dropped.
 | `scale` | a compact vertical box, any number of notes per string; must fit in 5 frets | `notes` |
 | `neck` | a horizontal fretboard over a fret range, nut on the left | `notes` |
 | `chords` | a grid of chord boxes from inline CSV | `csv` (or `csvFile`) |
-| `song` | not an image: chords over lyrics (or ChordPro), converted to LaTeX or ChordPro | `text` |
+| `song` | not an image: chords over lyrics (or ChordPro or `songs` LaTeX), converted to LaTeX or ChordPro | `text` |
 
 Fields every chart type takes (not `song`, which has its own; see below): `label` (title; `collectionLabel` for `chords`),
 `tuning` (low string first, e.g. `DADGBE`; its length sets the string
